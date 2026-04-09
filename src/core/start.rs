@@ -1,6 +1,6 @@
 use crate::{
     core::{App, download},
-    persist::{self, DatabaseEntry},
+    store::{self, DatabaseEntry},
     ui::{DownloadConfig, EntryData, Status},
     utils::{ForceSendExt, LogErr},
 };
@@ -22,7 +22,7 @@ pub fn start_entry(app: &App, entry: &EntryData, list: &VecModel<EntryData>) -> 
     };
     let url = db_entry.url.clone();
     let config = db_entry.config.to_ui_download_config();
-    if db_entry.status == persist::Status::Completed {
+    if db_entry.status == store::Status::Completed {
         start_new_entry(app, url, &config, list);
         return false;
     }
@@ -36,7 +36,7 @@ pub fn start_entry(app: &App, entry: &EntryData, list: &VecModel<EntryData>) -> 
             Ok(()) => info!(gid = gid, "任务下载完成"),
             Err(e) => {
                 error!(gid = gid, err = ?e, "下载任务出错");
-                app_c.db.update_status(gid, persist::Status::Error);
+                app_c.db.update_status(gid, store::Status::Error);
                 app_c.update_ui_row(gid, move |_, data| {
                     data.status = Status::Error;
                     data.error = e.to_shared_string();
@@ -65,7 +65,7 @@ pub fn start_new_entry(
         elapsed: Duration::ZERO,
         url: url.clone(),
         config: config.into(),
-        status: persist::Status::Paused,
+        status: store::Status::Paused,
     };
     let mut ui_entry = entry.to_entry_data(gid);
     ui_entry.status = Status::Waiting;
@@ -83,7 +83,7 @@ pub fn start_new_entry(
             Ok(()) => info!(gid = gid, "任务下载完成"),
             Err(e) => {
                 error!(gid = gid, err = ?e, "下载任务出错");
-                app_c.db.update_status(gid, persist::Status::Error);
+                app_c.db.update_status(gid, store::Status::Error);
                 app_c.update_ui_row(gid, move |_, data| {
                     data.status = Status::Error;
                     data.error = e.to_shared_string();

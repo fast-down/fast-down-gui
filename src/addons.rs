@@ -53,8 +53,8 @@ fn register(chrome_json: &str, firefox_json: &str) -> color_eyre::Result<()> {
     use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 
     // 1. 将 manifest 写入到磁盘
-    let chrome_manifest_path = crate::persist::DB_DIR.join("fd_nm_manifest_chrome.json");
-    let firefox_manifest_path = crate::persist::DB_DIR.join("fd_nm_manifest_firefox.json");
+    let chrome_manifest_path = crate::store::DB_DIR.join("fd_nm_manifest_chrome.json");
+    let firefox_manifest_path = crate::store::DB_DIR.join("fd_nm_manifest_firefox.json");
     std::fs::write(&chrome_manifest_path, chrome_json)?;
     std::fs::write(&firefox_manifest_path, firefox_json)?;
 

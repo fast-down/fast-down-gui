@@ -1,6 +1,6 @@
 use crate::{
     fmt::{format_size, format_time},
-    persist::DownloadConfig,
+    store::DownloadConfig,
     ui::EntryData,
 };
 use fast_down_ffi::{FileId, Total};

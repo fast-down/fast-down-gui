@@ -1,6 +1,6 @@
 use crate::{
     fmt::{format_size, format_time},
-    persist::{self, DatabaseEntry, Status},
+    store::{self, DatabaseEntry, Status},
     ui::DownloadConfig,
 };
 use chrono::Local;
@@ -56,7 +56,7 @@ pub async fn download(
         if !file_exists {
             entry = None
         }
-        let config: persist::DownloadConfig = config.into();
+        let config: store::DownloadConfig = config.into();
         let progress = Arc::new(Mutex::new(
             entry
                 .as_ref()

@@ -1,7 +1,7 @@
 use crate::{
     core::{DownloadEvent, TaskSet, apply_progress_diff},
     fmt::format_size,
-    persist::{self, Database},
+    store::{self, Database},
     ui::{self, DownloadConfig, EntryData, GeneralConfig, MainWindow},
     utils::LogErr,
 };
@@ -82,9 +82,9 @@ impl App {
             }
             DownloadEvent::End { is_cancelled } => {
                 let db_status = if is_cancelled {
-                    persist::Status::Paused
+                    store::Status::Paused
                 } else {
-                    persist::Status::Completed
+                    store::Status::Completed
                 };
                 let ui_status = if is_cancelled {
                     ui::Status::Paused

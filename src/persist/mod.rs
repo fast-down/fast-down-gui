@@ -1,11 +1,9 @@
 mod config;
 mod entry;
-mod loader;
 
 pub use config::*;
 pub use entry::*;
 
-use crate::persist::loader::{BoxLoader, Loader};
 use color_eyre::Result;
 use dashmap::DashMap;
 use parking_lot::Mutex;
@@ -44,7 +42,6 @@ pub struct DatabaseInner {
 
 impl DatabaseInner {
     pub fn flush(&self) -> color_eyre::Result<()> {
-        let content = bitcode::serialize(self)?;
         let tmp_path = DB_PATH.with_added_extension("tmp");
         let mut file = std::fs::OpenOptions::new()
             .truncate(true)

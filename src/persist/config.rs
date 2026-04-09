@@ -20,7 +20,9 @@ pub struct DownloadConfig {
     pub min_chunk_size: u64,
     pub write_buffer_size: usize,
     pub write_queue_cap: usize,
+    #[serde(with = "humantime_serde")]
     pub retry_gap: Duration,
+    #[serde(with = "humantime_serde")]
     pub pull_timeout: Duration,
     pub accept_invalid_certs: bool,
     pub accept_invalid_hostnames: bool,

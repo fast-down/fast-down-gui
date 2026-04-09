@@ -2,12 +2,12 @@ use crate::{
     fmt::{format_size, format_time},
     persist::{self, DatabaseEntry, Status},
     ui::DownloadConfig,
-    utils::{auto_ext, sanitize, sanitize_path},
 };
 use chrono::Local;
-use fast_down_ffi::{Event, Total, create_channel, prefetch, unique_path::gen_unique_path};
+use fast_down_ffi::{Event, Total, create_channel, prefetch};
 use file_alloc::FileAlloc;
 use parking_lot::Mutex;
+use path_helper::{auto_ext, sanitize_filename, sanitize_path, tokio::gen_unique_path};
 use slint::SharedString;
 use soft_canonicalize::soft_canonicalize;
 use std::{
@@ -98,7 +98,7 @@ pub async fn download(
                 } else {
                     sanitize_path(&config.save_dir)
                 })?;
-            let mut file_name = sanitize(
+            let mut file_name = sanitize_filename(
                 if config.file_name.is_empty() || config.parse_filename {
                     auto_ext(&task.info.raw_name, task.info.content_type.as_deref())
                 } else {
@@ -110,7 +110,7 @@ pub async fn download(
                 let path =
                     PathBuf::from(parse_filename_template(&config.file_name, &url, &file_name));
                 if let Some(s) = path.file_name() {
-                    file_name = sanitize(s.to_string_lossy(), 248);
+                    file_name = sanitize_filename(s.to_string_lossy(), 248);
                 }
                 if let Some(parent_path) = path.parent()
                     && let Ok(new_save_dir) =
@@ -268,14 +268,14 @@ pub async fn download(
 fn parse_filename_template(template: &str, url: &Url, filename: &str) -> String {
     let template = panic::catch_unwind(|| Local::now().format(template).to_string())
         .unwrap_or_else(|_| template.to_string());
-    let host = sanitize(url.host_str().unwrap_or("unknown"), 255);
+    let host = sanitize_filename(url.host_str().unwrap_or("unknown"), 255);
     let mut parent_path: Vec<_> = url
         .path_segments()
         .into_iter()
         .flat_map(|segments| {
             segments.map(|seg| {
                 let decoded = urlencoding::decode_binary(seg.as_bytes());
-                sanitize(String::from_utf8_lossy(&decoded), 255)
+                sanitize_filename(String::from_utf8_lossy(&decoded), 255)
             })
         })
         .collect();

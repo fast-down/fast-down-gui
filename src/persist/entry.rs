@@ -15,6 +15,7 @@ pub struct DatabaseEntry {
     pub file_path: PathBuf,
     pub file_size: u64,
     pub file_id: FileId,
+    #[serde(skip)]
     pub progress: Vec<Range<u64>>,
     pub elapsed: Duration,
     pub url: Url,

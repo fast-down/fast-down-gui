@@ -1,6 +1,6 @@
 use crate::{
     fmt::{format_size, format_time},
-    store::{self, DatabaseEntry, Status},
+    store::{self, EntryStore, Status},
     ui::DownloadConfig,
 };
 use chrono::Local;
@@ -24,7 +24,7 @@ use tracing::{error, info, warn};
 use url::Url;
 
 pub enum DownloadEvent {
-    Info(Box<DatabaseEntry>),
+    Info(Box<EntryStore>),
     Progress(ProgressInfo),
     Flushing,
     FlushError(SharedString),
@@ -47,7 +47,7 @@ pub async fn download(
     url: Url,
     config: &DownloadConfig,
     cancel_token: CancellationToken,
-    mut entry: Option<DatabaseEntry>,
+    mut entry: Option<EntryStore>,
     mut on_event: impl FnMut(DownloadEvent) + Send + Sync + 'static,
 ) -> color_eyre::Result<()> {
     info!(url = url.as_str(), config = ?config, "启动下载");
@@ -125,7 +125,7 @@ pub async fn download(
             let file_name = save_path.file_name().unwrap().to_string_lossy().to_string();
             (
                 save_path.clone(),
-                DatabaseEntry {
+                EntryStore {
                     file_name,
                     file_path: save_path,
                     file_size: total_size,

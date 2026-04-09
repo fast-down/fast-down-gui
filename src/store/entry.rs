@@ -10,7 +10,7 @@ use std::{ops::Range, path::PathBuf, rc::Rc, time::Duration};
 use url::Url;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-pub struct DatabaseEntry {
+pub struct EntryStore {
     pub file_name: String,
     pub file_path: PathBuf,
     pub file_size: u64,
@@ -23,7 +23,7 @@ pub struct DatabaseEntry {
     pub status: Status,
 }
 
-impl DatabaseEntry {
+impl EntryStore {
     pub fn to_entry_data(&self, gid: i32) -> EntryData {
         let downloaded: u64 = self.progress.total();
         let file_size = self.file_size;

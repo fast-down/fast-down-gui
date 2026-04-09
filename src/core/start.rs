@@ -1,6 +1,6 @@
 use crate::{
     core::{App, download},
-    store::{self, DatabaseEntry},
+    store::{self, EntryStore},
     ui::{DownloadConfig, EntryData, Status},
     utils::{ForceSendExt, LogErr},
 };
@@ -55,8 +55,8 @@ pub fn start_new_entry(
     config: &DownloadConfig,
     list_model: &VecModel<EntryData>,
 ) {
-    let gid = app.db.next_gid();
-    let entry = DatabaseEntry {
+    let gid = app.task_store.next_gid();
+    let entry = EntryStore {
         file_name: url.to_string(),
         file_path: PathBuf::new(),
         file_size: 0,

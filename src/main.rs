@@ -33,7 +33,7 @@ fn init_tracing() -> WorkerGuard {
         .filename_prefix("fd")
         .filename_suffix("log")
         .max_log_files(3)
-        .build(&*DB_DIR)
+        .build(&*LOG_DIR)
         .expect("无法初始化日志写入");
     let (non_blocking, _guard) = tracing_appender::non_blocking(file_appender);
     let file_layer = fmt::layer().with_writer(non_blocking).with_ansi(false);

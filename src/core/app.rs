@@ -1,7 +1,7 @@
 use crate::{
     core::{DownloadEvent, TaskSet, apply_progress_diff},
     fmt::format_size,
-    store::{self, Database},
+    store::{self, SettingsStore, TaskStore},
     ui::{self, DownloadConfig, EntryData, GeneralConfig, MainWindow},
     utils::LogErr,
 };
@@ -11,7 +11,8 @@ use std::process::exit;
 
 #[derive(Clone)]
 pub struct App {
-    pub db: Database,
+    pub settings_store: SettingsStore,
+    pub task_store: TaskStore,
     pub task_set: TaskSet<i32>,
     pub ui: Weak<MainWindow>,
 }
@@ -44,7 +45,7 @@ impl App {
             DownloadEvent::Info(info) => {
                 file_size = info.file_size;
                 let _ = app
-                    .db
+                    .task_store
                     .init_entry(gid, *info.clone())
                     .log_err("数据库插入条目失败");
                 app.update_ui_row(gid, move |_, data| {

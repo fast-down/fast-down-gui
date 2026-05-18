@@ -11,7 +11,7 @@ import {
 } from "std-widgets.slint";
 import { HDivider } from "divider.slint";
 import { NoScrollSpinBox } from "my-spin-box.slint";
-import { DownloadConfig } from "types.slint";
+import { UiDownloadConfig } from "types.slint";
 import { Theme } from "theme.slint";
 import { Header2 } from "headers.slint";
 import { Help } from "info.slint";
@@ -31,9 +31,9 @@ export component TaskDialog inherits Window {
     in property <DialogType> type;
     in property <bool> show-bg-download;
     in-out property <string> urls;
-    in-out property <DownloadConfig> download_config;
+    in-out property <UiDownloadConfig> download_config;
 
-    callback confirm(string, DownloadConfig, bool);
+    callback confirm(string, UiDownloadConfig, bool);
     callback browse_folder();
     callback canceled();
 

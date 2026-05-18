@@ -4,6 +4,7 @@ use std::task::{Context, Poll};
 
 pub struct ForceSend<F>(pub F);
 
+#[allow(clippy::non_send_fields_in_send_ty)]
 unsafe impl<F> Send for ForceSend<F> {}
 
 impl<F: Future> Future for ForceSend<F> {

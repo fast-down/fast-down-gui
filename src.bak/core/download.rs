@@ -1,7 +1,7 @@
 use crate::{
+    UiDownloadConfig,
     fmt::{format_size, format_time},
-    store::{self, EntryStore, Status},
-    ui::DownloadConfig,
+    store::{DownloadConfig, EntryData, Status},
 };
 use chrono::Local;
 use fast_down_ffi::{Event, Total, create_channel, prefetch};
@@ -24,7 +24,7 @@ use tracing::{error, info, warn};
 use url::Url;
 
 pub enum DownloadEvent {
-    Info(Box<EntryStore>),
+    Info(Box<EntryData>),
     Progress(ProgressInfo),
     Flushing,
     FlushError(SharedString),
@@ -45,9 +45,9 @@ pub struct ProgressInfo {
 
 pub async fn download(
     url: Url,
-    config: &DownloadConfig,
+    config: &UiDownloadConfig,
     cancel_token: CancellationToken,
-    mut entry: Option<EntryStore>,
+    mut entry: Option<EntryData>,
     mut on_event: impl FnMut(DownloadEvent) + Send + Sync + 'static,
 ) -> color_eyre::Result<()> {
     info!(url = url.as_str(), config = ?config, "启动下载");
@@ -56,7 +56,7 @@ pub async fn download(
         if !file_exists {
             entry = None
         }
-        let config: store::DownloadConfig = config.into();
+        let config = DownloadConfig::from(config);
         let progress = Arc::new(Mutex::new(
             entry
                 .as_ref()
@@ -81,6 +81,9 @@ pub async fn download(
             max_speculative: config.max_speculative,
             downloaded_chunk: progress.clone(),
             chunk_window: config.chunk_window,
+            cache_high_watermark: config.write_buffer_size,
+            cache_low_watermark: config.write_buffer_size / 2,
+            sync_all: true,
         };
         let elapsed = entry.as_ref().map(|e| e.elapsed).unwrap_or_default();
         let (tx, rx) = create_channel();
@@ -125,7 +128,7 @@ pub async fn download(
             let file_name = save_path.file_name().unwrap().to_string_lossy().to_string();
             (
                 save_path.clone(),
-                EntryStore {
+                EntryData {
                     file_name,
                     file_path: save_path,
                     file_size: total_size,

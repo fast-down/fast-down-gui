@@ -1,37 +1,42 @@
 use crate::{
+    UiEntryData,
     fmt::{format_size, format_time},
-    store::DownloadConfig,
-    ui::EntryData,
+    store::{DownloadConfig, PartialDownloadConfig},
 };
 use fast_down_ffi::{FileId, Total};
+use inherit_config::InheritConfig;
 use serde::{Deserialize, Serialize};
 use slint::{SharedString, VecModel};
 use std::{ops::Range, path::PathBuf, rc::Rc, time::Duration};
 use url::Url;
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-pub struct EntryStore {
+#[derive(Debug, Clone, PartialEq, InheritConfig)]
+#[config(partial_attr(serde(rename = "task")))]
+pub struct EntryData {
     pub file_name: String,
     pub file_path: PathBuf,
     pub file_size: u64,
     pub file_id: FileId,
-    #[serde(skip)]
+    #[config(partial_attr(serde(skip)))]
     pub progress: Vec<Range<u64>>,
+    // #[config(partial_attr(serde(with = "humantime_serde")))]
     pub elapsed: Duration,
+    #[config(default_t = Url::parse("").unwrap())]
     pub url: Url,
+    #[config(nest)]
     pub config: DownloadConfig,
     pub status: Status,
 }
 
-impl EntryStore {
-    pub fn to_entry_data(&self, gid: i32) -> EntryData {
+impl EntryData {
+    pub fn to_entry_data(&self, gid: i32) -> UiEntryData {
         let downloaded: u64 = self.progress.total();
         let file_size = self.file_size;
         let elapsed = self.elapsed;
         let speed = downloaded as f64 / elapsed.as_secs_f64();
         let speed_str: SharedString = format!("{}/s", format_size(speed)).into();
         let remaining_size = file_size.saturating_sub(downloaded) as f64;
-        EntryData {
+        UiEntryData {
             avg_speed: speed_str.clone(),
             downloaded: format_size(downloaded as f64).into(),
             filename: self.file_name.as_str().into(),
@@ -40,7 +45,7 @@ impl EntryStore {
             percentage: format!("{:.2}%", downloaded as f64 / file_size as f64 * 100.).into(),
             progress: if file_size > 0 {
                 Rc::new(VecModel::from_iter(self.progress.iter().map(|r| {
-                    crate::ui::Progress {
+                    crate::UiProgress {
                         start: r.start as f32 / file_size as f32,
                         width: r.total() as f32 / file_size as f32,
                     }
@@ -53,9 +58,9 @@ impl EntryStore {
             remaining_time: format_time((remaining_size / speed) as u64).into(),
             speed: speed_str,
             status: match self.status {
-                Status::Completed => crate::ui::Status::Completed,
-                Status::Error => crate::ui::Status::Error,
-                Status::Paused => crate::ui::Status::Paused,
+                Status::Completed => crate::UiStatus::Completed,
+                Status::Error => crate::UiStatus::Error,
+                Status::Paused => crate::UiStatus::Paused,
             },
             time: format_time(elapsed.as_secs()).into(),
             total: format_size(file_size as f64).into(),
@@ -64,9 +69,10 @@ impl EntryStore {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub enum Status {
     Completed,
     Error,
+    #[default]
     Paused,
 }

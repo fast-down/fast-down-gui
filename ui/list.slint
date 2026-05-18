@@ -2,14 +2,14 @@ import {
     Button,
     ListView,
 } from "std-widgets.slint";
-import { EntryData } from "types.slint";
+import { UiEntryData } from "types.slint";
 import { Entry } from "entry.slint";
 import { HDivider } from "divider.slint";
 
 export component List inherits Rectangle {
     horizontal-stretch: 1;
 
-    in property <[EntryData]> list;
+    in property <[UiEntryData]> list;
     in property <bool> only-remove-completed;
 
     callback start_all();

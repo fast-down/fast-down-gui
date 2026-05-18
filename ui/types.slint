@@ -1,4 +1,4 @@
-export enum Status {
+export enum UiStatus {
     Running,
     Waiting,
     Paused,
@@ -6,16 +6,16 @@ export enum Status {
     Error,
 }
 
-export struct Progress {
+export struct UiProgress {
     start: float,
     width: float,
 }
 
-export struct EntryData {
+export struct UiEntryData {
     gid: int,
     filename: string,
     path: string,
-    status: Status,
+    status: UiStatus,
     speed: string,
     avg_speed: string,
     time: string,
@@ -25,10 +25,10 @@ export struct EntryData {
     percentage: string,
     remaining_size: string,
     error: string,
-    progress: [Progress]
+    progress: [UiProgress]
 }
 
-export struct DownloadConfig {
+export struct UiDownloadConfig {
     save_dir: string,
     file_name: string,
     threads: int,
@@ -49,7 +49,7 @@ export struct DownloadConfig {
     pre_allocate: bool,
     parse_filename: bool,
 }
-export struct GeneralConfig {
+export struct UiGeneralConfig {
     max_concurrency: int,
     auto_start: bool,
     exit_after_download: bool,

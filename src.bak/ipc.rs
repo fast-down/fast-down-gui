@@ -1,5 +1,5 @@
 use crate::{
-    core::{App, start_new_entry},
+    core::{AppInner, start_new_entry},
     os::wakeup_window,
     ui::{DialogType, EntryData},
     utils::{LogErr, parse_header, show_task_dialog},
@@ -47,7 +47,10 @@ pub async fn check_ipc_and_wake() -> color_eyre::Result<()> {
 }
 
 /// 监听其他实例（或浏览器代理进程）发来的 IPC 请求
-pub async fn init_ipc(app: App, list_model: Rc<VecModel<EntryData>>) -> color_eyre::Result<()> {
+pub async fn init_ipc(
+    app: AppInner,
+    list_model: Rc<VecModel<EntryData>>,
+) -> color_eyre::Result<()> {
     let ns_name = NS_NAME.to_ns_name::<GenericNamespaced>()?;
     #[allow(unused_mut)]
     let mut options = ListenerOptions::new().name(ns_name).try_overwrite(true);
@@ -75,16 +78,16 @@ pub async fn init_ipc(app: App, list_model: Rc<VecModel<EntryData>>) -> color_ey
                 }
                 IpcMessage::Download(e) => {
                     tracing::info!("收到外部下载请求: {}", e.url);
-                    let mut config = app.db.get_ui_download_config();
+                    let mut config = app.settings.get_ui_download_config();
                     if let Some(s) = e.headers {
-                        let skip_headers = &app.db.inner.general_config.lock().skip_headers;
+                        let skip_headers = &app.settings.general_config.lock().skip_headers;
                         config.headers = parse_header(&s)
                             .filter(|x| !skip_headers.contains(&x.0.to_lowercase()))
                             .map(|x| format!("{}:{}", x.0, x.1))
                             .join("\n")
                             .into();
                     }
-                    if app.db.is_ask_before_download() {
+                    if app.settings.general_config.lock().ask_before_download {
                         let app = app.clone();
                         let list_model = list_model.clone();
                         let _ = show_task_dialog(

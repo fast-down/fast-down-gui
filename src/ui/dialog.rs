@@ -1,5 +1,5 @@
-use crate::ui::{DialogType, DownloadConfig, TaskDialog};
 use crate::utils::LogErr;
+use crate::{DialogType, TaskDialog, UiDownloadConfig};
 #[cfg(target_os = "macos")]
 use i_slint_backend_winit::WinitWindowAccessor;
 use rfd::FileDialog;
@@ -8,13 +8,17 @@ use slint::CloseRequestResponse;
 use slint::{ComponentHandle, SharedString, ToSharedString};
 
 /// 显示添加任务对话框
+///
+/// # Errors
+///
+///
 pub fn show_task_dialog(
     urls: SharedString,
     dialog_type: DialogType,
-    config: DownloadConfig,
+    config: UiDownloadConfig,
     show_bg_download: bool,
-    on_confirm: impl FnOnce(SharedString, DownloadConfig, bool) + 'static,
-) -> color_eyre::Result<()> {
+    on_confirm: impl FnOnce(SharedString, UiDownloadConfig, bool) + 'static,
+) -> eyre::Result<()> {
     let dialog = TaskDialog::new()?;
     dialog.set_urls(urls);
     dialog.set_type(dialog_type);

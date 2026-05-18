@@ -21,38 +21,52 @@ path = "src/main.rs"
 arboard = "3.6.1"
 auto-launch = "0.6.0"
 bitcode = "0.6.9"
-color-eyre = "0.6.5"
 crossfire = "3.1.7"
 dashmap = { version = "6.1.0", features = ["serde"] }
 dirs = "6.0.0"
-fast-down-ffi = { version = "0.2.6", features = ["file", "reqwest-tls", "serde"] }
+fast-down-ffi = { version = "0.4.0", features = [
+    "file",
+    "reqwest-tls",
+    "serde",
+] }
 # fast-down-ffi = { path = "../ffi/", features = ["file", "reqwest-tls", "serde"] }
-i-slint-backend-winit = "1.15.1"
+i-slint-backend-winit = "1.16.1"
 image = "0.25.10"
-interprocess = { version = "2.4.0", features = ["tokio"] }
+interprocess = { version = "2.4.2", features = ["tokio"] }
 itertools = "0.14.0"
-mimalloc = "0.1.48"
+mimalloc = "0.1.50"
 mime_guess = "2.0.5"
-open = "5.3.3"
+open = "5.3.4"
 parking_lot = { version = "0.12.5", features = ["serde"] }
 rfd = "0.17.2"
-sanitize-filename = "0.6.0"
-serde = { version = "1.0.228", features = ["rc"] }
+serde = { version = "1.0.228", features = ["rc", "derive"] }
 serde_json = "1.0.149"
-soft-canonicalize = "0.5.5"
-tokio = { version = "1.51.1", features = ["rt-multi-thread"] }
+soft-canonicalize = "0.5.6"
+tokio = { version = "1.52.1", features = ["rt-multi-thread"] }
 tokio-util = "0.7.18"
 tracing = "0.1.44"
-tracing-appender = "0.2.4"
+tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-tray-icon = "0.22.0"
+tray-icon = "0.22.1"
 url = { version = "2.5.8", features = ["serde"] }
 file_alloc = "0.1.3"
 urlencoding = "2.1.3"
 chrono = "0.4.44"
+toml = "1.1.2"
+humantime-serde = "1.1.1"
+path_helper = { version = "0.1.2", features = [
+    "auto_ext",
+    "sanitize",
+    "tokio",
+] }
+inherit-config = "0.2.0"
+actix = "0.13.5"
+eyre = "0.6.12"
+local_buf = { version = "0.1.1", features = ["tracing"] }
+bytes = "1.11.1"
 
 [build-dependencies]
-slint-build = "1.15.1"
+slint-build = "1.16.1"
 winresource = "0.1.31"
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -61,14 +75,29 @@ gtk = "0.18.2"
 [target.'cfg(target_os = "windows")'.dependencies]
 widestring = "1.2.1"
 winreg = "0.56.0"
-windows = { version = "0.62", features = ["Win32_UI_Shell", "Win32_Security_Authorization", "Win32_System_Console", "Win32_System_Threading"] }
+windows = { version = "0.62", features = [
+    "Win32_UI_Shell",
+    "Win32_Security_Authorization",
+    "Win32_System_Console",
+    "Win32_System_Threading",
+] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 showfile = "0.1.1"
-slint = { version = "1.15.1", features = ["accessibility", "backend-winit", "compat-1-2", "renderer-winit-femtovg"], default-features = false }
+slint = { version = "1.16.1", features = [
+    "accessibility",
+    "backend-winit",
+    "compat-1-2",
+    "renderer-winit-femtovg",
+], default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-slint = { version = "1.15.1", features = ["accessibility", "backend-winit", "compat-1-2", "renderer-winit-skia"], default-features = false }
+slint = { version = "1.16.1", features = [
+    "accessibility",
+    "backend-winit",
+    "compat-1-2",
+    "renderer-winit-skia",
+], default-features = false }
 
 
 [profile.release]
@@ -78,13 +107,12 @@ lto = true
 panic = "abort"
 codegen-units = 1
 
-# [lints.clippy]
-# all = { level = "deny", priority = -1 }
-# pedantic = { level = "deny", priority = -1 }
-# nursery = { level = "deny", priority = -1 }
-# cargo = { level = "deny", priority = -1 }
-# # restriction = { level = "deny", priority = -1 }
-# multiple_crate_versions = "allow"
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+cargo = { level = "deny", priority = -1 }
+multiple_crate_versions = "allow"
 
 [package.metadata.bundle]
 name = "FastDown"

@@ -1,7 +1,7 @@
 import { Aside } from "aside.slint";
 import { List } from "list.slint";
 import { VDivider } from "divider.slint";
-import { Status, EntryData, DownloadConfig, GeneralConfig } from "types.slint";
+import { UiStatus, UiEntryData, UiDownloadConfig, UiGeneralConfig } from "types.slint";
 import { TaskDialog } from "task-dialog.slint";
 import { Settings } from "settings.slint";
 import { TaskDialog } from "task-dialog.slint";
@@ -24,21 +24,21 @@ export component MainWindow inherits Window {
 
     in property <string> version;
     in property <bool> admin;
-    in-out property <DownloadConfig> download_config;
-    in-out property <GeneralConfig> general_config;
+    in-out property <UiDownloadConfig> download_config;
+    in-out property <UiGeneralConfig> general_config;
     public function set_save_dir(dir: string) {
         download_config.save-dir = dir;
     }
 
-    property <[EntryData]> active_list:
+    property <[UiEntryData]> active_list:
             aside.current_page == 0 ? all_list : aside.current_page == 1 ? running_list : aside.current_page == 2 ? waiting_list : aside.current_page == 3 ? paused_list : aside.current_page == 4 ? completed_list : error_list;
 
-    in property <[EntryData]> all_list;
-    in property <[EntryData]> running_list;
-    in property <[EntryData]> waiting_list;
-    in property <[EntryData]> paused_list;
-    in property <[EntryData]> completed_list;
-    in property <[EntryData]> error_list;
+    in property <[UiEntryData]> all_list;
+    in property <[UiEntryData]> running_list;
+    in property <[UiEntryData]> waiting_list;
+    in property <[UiEntryData]> paused_list;
+    in property <[UiEntryData]> completed_list;
+    in property <[UiEntryData]> error_list;
 
     HorizontalLayout {
         aside := Aside {

@@ -2,22 +2,54 @@ use crate::{
     core::{DownloadEvent, TaskSet, apply_progress_diff},
     fmt::format_size,
     store::{self, SettingsStore, TaskStore},
-    ui::{self, DownloadConfig, EntryData, GeneralConfig, MainWindow},
+    ui::{self, DownloadConfig, EntryData, GeneralConfig, MainWindow, Status},
     utils::LogErr,
 };
 use auto_launch::AutoLaunch;
-use slint::{Model, SharedString, Weak};
-use std::process::exit;
+use crossfire::MTx;
+use slint::{ComponentHandle, Model, ModelExt, ModelRc, SharedString, VecModel, Weak};
+use std::{process::exit, rc::Rc, sync::Arc};
 
-#[derive(Clone)]
-pub struct App {
-    pub settings_store: SettingsStore,
-    pub task_store: TaskStore,
-    pub task_set: TaskSet<i32>,
-    pub ui: Weak<MainWindow>,
+enum Action {}
+
+pub struct AppInner {
+    settings: SettingsStore,
+    tasks: TaskStore,
+    queue: TaskSet<i32>,
+    ui: Weak<MainWindow>,
+    tx: MTx<crossfire::mpsc::List<Action>>,
 }
+pub type App = Arc<AppInner>;
 
-impl App {
+impl AppInner {
+    pub fn new(
+        list_model: Rc<VecModel<EntryData>>,
+        settings: SettingsStore,
+        tasks: TaskStore,
+        queue: TaskSet<i32>,
+        ui: &MainWindow,
+    ) -> App {
+        setup_ui_lists(ui, list_model);
+
+        let (tx, rx) = crossfire::mpsc::unbounded_async();
+        let inner = Arc::new(Self {
+            settings,
+            tasks,
+            queue,
+            ui: ui.as_weak(),
+            tx,
+        });
+
+        let inner_clone = inner.clone();
+        slint::spawn_local(async move {
+            while let Ok(e) = rx.recv().await {
+                match e {}
+            }
+        });
+
+        inner
+    }
+
     pub fn update_ui_row<F>(&self, gid: i32, mutator: F)
     where
         F: FnOnce(usize, &mut EntryData) + Send + 'static,
@@ -45,7 +77,7 @@ impl App {
             DownloadEvent::Info(info) => {
                 file_size = info.file_size;
                 let _ = app
-                    .task_store
+                    .tasks
                     .init_entry(gid, *info.clone())
                     .log_err("数据库插入条目失败");
                 app.update_ui_row(gid, move |_, data| {
@@ -56,7 +88,7 @@ impl App {
                 });
             }
             DownloadEvent::Progress(p) => {
-                app.db.update_entry(gid, p.progress.clone(), p.elapsed);
+                app.tasks.update_entry(gid, p.progress.clone(), p.elapsed);
                 app.update_ui_row(gid, move |_, data| {
                     data.downloaded = p.downloaded;
                     data.speed = p.speed;
@@ -92,7 +124,7 @@ impl App {
                 } else {
                     ui::Status::Completed
                 };
-                app.db.update_status(gid, db_status);
+                app.tasks.update_status(gid, db_status);
                 app.update_ui_row(gid, move |_, data| {
                     data.status = ui_status;
                     data.error = SharedString::default();
@@ -107,10 +139,10 @@ impl App {
         general_config: GeneralConfig,
         auto: Option<&AutoLaunch>,
     ) {
-        self.task_set
+        self.queue
             .set_concurrency(general_config.max_concurrency as usize);
-        self.db.set_download_config(&download_config);
-        self.db.set_general_config(&general_config);
+        self.settings.set_download_config(&download_config);
+        self.settings.set_general_config(&general_config);
         if let Some(auto) = auto {
             if general_config.auto_start {
                 let _ = auto.enable().log_err("启用开机自启失败");
@@ -124,15 +156,34 @@ impl App {
         });
     }
 
-    pub fn exit(&self) {
-        let db = self.db.clone();
-        let fut = tokio::task::spawn_blocking(move || db.flush_force_sync());
-        let task_set = self.task_set.clone();
-        task_set.cancel_all();
+    pub fn exit(self: Arc<Self>) {
+        let app = self.clone();
+        app.queue.cancel_all();
         tokio::spawn(async move {
-            task_set.join().await;
-            fut.await.unwrap().unwrap();
+            app.queue.join().await;
+            let _ = app.settings.flush().await.log_err("设置保存失败");
+            let _ = app.tasks.flush().await.log_err("任务列表保存失败");
             exit(0);
         });
     }
+}
+
+/// 设置 UI 列表的各种过滤视图
+fn setup_ui_lists(ui: &MainWindow, list_model: Rc<VecModel<EntryData>>) {
+    ui.set_all_list(ModelRc::new(
+        list_model.clone().sort_by(|a, b| b.gid.cmp(&a.gid)),
+    ));
+    let filter_view = |status: Status| {
+        ModelRc::new(
+            list_model
+                .clone()
+                .filter(move |e| e.status == status)
+                .sort_by(|a, b| b.gid.cmp(&a.gid)),
+        )
+    };
+    ui.set_running_list(filter_view(Status::Running));
+    ui.set_waiting_list(filter_view(Status::Waiting));
+    ui.set_paused_list(filter_view(Status::Paused));
+    ui.set_completed_list(filter_view(Status::Completed));
+    ui.set_error_list(filter_view(Status::Error));
 }

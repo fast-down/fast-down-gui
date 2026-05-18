@@ -1,11 +1,11 @@
-use crate::{core::App, os::wakeup_window};
+use crate::{core::AppInner, os::wakeup_window};
 use color_eyre::eyre::Context;
 use tray_icon::{
     MouseButton, TrayIcon, TrayIconBuilder, TrayIconEvent,
     menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
 };
 
-pub fn setup_tray(app: App) -> color_eyre::Result<TrayIcon> {
+pub fn setup_tray(app: AppInner) -> color_eyre::Result<TrayIcon> {
     let icon = {
         #[cfg(target_os = "macos")]
         let bytes = include_bytes!("../../assets/tray-icon-mac.png");

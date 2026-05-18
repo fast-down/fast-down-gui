@@ -1,6 +1,6 @@
 use crate::{
-    core::{App, download},
-    store::{self, EntryStore},
+    core::{AppInner, download},
+    store::{self, EntryData},
     ui::{DownloadConfig, EntryData, Status},
     utils::{ForceSendExt, LogErr},
 };
@@ -12,12 +12,12 @@ use tracing::{error, info};
 use url::Url;
 
 /// 返回 false 意味任务没有成功添加到 task_set 中
-pub fn start_entry(app: &App, entry: &EntryData, list: &VecModel<EntryData>) -> bool {
+pub fn start_entry(app: &AppInner, entry: &EntryData, list: &VecModel<EntryData>) -> bool {
     if matches!(entry.status, Status::Running | Status::Waiting) {
         return false;
     }
     let gid = entry.gid;
-    let Some(db_entry) = app.db.inner.data.get(&gid).map(|e| e.clone()) else {
+    let Some(db_entry) = app.tasks.tasks.get(&gid).map(|e| e.clone()) else {
         return false;
     };
     let url = db_entry.url.clone();
@@ -36,7 +36,7 @@ pub fn start_entry(app: &App, entry: &EntryData, list: &VecModel<EntryData>) -> 
             Ok(()) => info!(gid = gid, "任务下载完成"),
             Err(e) => {
                 error!(gid = gid, err = ?e, "下载任务出错");
-                app_c.db.update_status(gid, store::Status::Error);
+                app_c.tasks.update_status(gid, store::Status::Error);
                 app_c.update_ui_row(gid, move |_, data| {
                     data.status = Status::Error;
                     data.error = e.to_shared_string();
@@ -45,18 +45,18 @@ pub fn start_entry(app: &App, entry: &EntryData, list: &VecModel<EntryData>) -> 
         }
     }
     .force_send();
-    app.task_set.add_task(gid, cancel_token, fut);
+    app.queue.add_task(gid, cancel_token, fut);
     true
 }
 
 pub fn start_new_entry(
-    app: &App,
+    app: &AppInner,
     url: Url,
     config: &DownloadConfig,
     list_model: &VecModel<EntryData>,
 ) {
-    let gid = app.task_store.next_gid();
-    let entry = EntryStore {
+    let gid = app.tasks.next_gid();
+    let entry = EntryData {
         file_name: url.to_string(),
         file_path: PathBuf::new(),
         file_size: 0,
@@ -70,7 +70,10 @@ pub fn start_new_entry(
     let mut ui_entry = entry.to_entry_data(gid);
     ui_entry.status = Status::Waiting;
     list_model.push(ui_entry);
-    let _ = app.db.init_entry(gid, entry).log_err("数据库插入条目失败");
+    let _ = app
+        .tasks
+        .init_entry(gid, entry)
+        .log_err("数据库插入条目失败");
 
     let app_c = app.clone();
     let cancel_token = CancellationToken::new();
@@ -83,7 +86,7 @@ pub fn start_new_entry(
             Ok(()) => info!(gid = gid, "任务下载完成"),
             Err(e) => {
                 error!(gid = gid, err = ?e, "下载任务出错");
-                app_c.db.update_status(gid, store::Status::Error);
+                app_c.tasks.update_status(gid, store::Status::Error);
                 app_c.update_ui_row(gid, move |_, data| {
                     data.status = Status::Error;
                     data.error = e.to_shared_string();
@@ -92,5 +95,5 @@ pub fn start_new_entry(
         }
     }
     .force_send();
-    app.task_set.add_task(gid, cancel_token, fut);
+    app.queue.add_task(gid, cancel_token, fut);
 }

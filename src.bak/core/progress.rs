@@ -1,13 +1,13 @@
-use crate::ui::Progress;
+use crate::UiProgress;
 use fast_down_ffi::ProgressEntry;
 use slint::{Model, ModelRc, VecModel};
 use std::rc::Rc;
 
 pub fn apply_progress_diff(
-    model_handle: &ModelRc<Progress>,
+    model_handle: &ModelRc<UiProgress>,
     new_ranges: &[ProgressEntry],
     total_size: u64,
-) -> ModelRc<Progress> {
+) -> ModelRc<UiProgress> {
     #![allow(clippy::needless_range_loop)]
 
     if total_size == 0 {
@@ -16,7 +16,7 @@ pub fn apply_progress_diff(
     let total_f = total_size as f32;
     let model = model_handle
         .as_any()
-        .downcast_ref::<Rc<VecModel<Progress>>>()
+        .downcast_ref::<Rc<VecModel<UiProgress>>>()
         .cloned()
         .unwrap_or_default();
 
@@ -25,7 +25,7 @@ pub fn apply_progress_diff(
 
     for i in 0..old_len.min(new_len) {
         let r = &new_ranges[i];
-        let new_val = Progress {
+        let new_val = UiProgress {
             start: r.start as f32 / total_f,
             width: (r.end - r.start) as f32 / total_f,
         };
@@ -37,7 +37,7 @@ pub fn apply_progress_diff(
     if new_len > old_len {
         for i in old_len..new_len {
             let r = &new_ranges[i];
-            model.push(Progress {
+            model.push(UiProgress {
                 start: r.start as f32 / total_f,
                 width: (r.end - r.start) as f32 / total_f,
             });

@@ -7,7 +7,7 @@ import {
 import { Header2 } from "headers.slint";
 import { Theme } from "theme.slint";
 import { Logic } from "logic.slint";
-import { Status, EntryData } from "types.slint";
+import { UiStatus, UiEntryData } from "types.slint";
 
 component StatItem {
     in property <string> label;
@@ -27,7 +27,7 @@ component StatItem {
 }
 
 export component Entry inherits Rectangle {
-    in property <EntryData> data;
+    in property <UiEntryData> data;
 
     VerticalLayout {
         padding: 16px;
@@ -112,10 +112,10 @@ export component Entry inherits Rectangle {
             spacing: 8px;
 
             Button {
-                text: data.status == Status.Running ? "暂停" : data.status == Status.Waiting ? "取消" : data.status == Status.Paused ? "开始" : data.status == Status.Completed ? "重下" : "重试";
-                primary: data.status == Status.Running || data.status == Status.Waiting;
+                text: data.status == UiStatus.Running ? "暂停" : data.status == UiStatus.Waiting ? "取消" : data.status == UiStatus.Paused ? "开始" : data.status == UiStatus.Completed ? "重下" : "重试";
+                primary: data.status == UiStatus.Running || data.status == UiStatus.Waiting;
                 clicked => {
-                    if data.status == Status.Running || data.status == Status.Waiting {
+                    if data.status == UiStatus.Running || data.status == UiStatus.Waiting {
                         Logic.pause_entry(data.gid)
                     } else {
                         Logic.start_entry(data.gid)

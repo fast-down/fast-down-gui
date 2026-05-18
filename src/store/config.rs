@@ -1,7 +1,7 @@
-use crate::utils::parse_header_hashmap;
+use crate::{UiDownloadConfig, UiGeneralConfig, utils::parse_header_hashmap};
 use fast_down_ffi::{Proxy, WriteMethod};
+use inherit_config::InheritConfig;
 use itertools::Itertools;
-use serde::{Deserialize, Serialize};
 use slint::ToSharedString;
 use std::{
     collections::{HashMap, HashSet},
@@ -10,60 +10,71 @@ use std::{
     time::Duration,
 };
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, InheritConfig)]
 pub struct DownloadConfig {
+    #[config(default_t = dirs::download_dir().unwrap_or_default())]
     pub save_dir: PathBuf,
+
+    #[config(default_t = String::new())]
     pub file_name: String,
+
+    #[config(default = 32)]
     pub threads: usize,
+
+    #[config(default = Proxy::System)]
     pub proxy: Proxy<String>,
+
+    #[config(default_t = HashMap::new())]
     pub headers: HashMap<String, String>,
+
+    #[config(default = 500 * 1024)]
     pub min_chunk_size: u64,
+
+    #[config(default = 16 * 1024 * 1024)]
     pub write_buffer_size: usize,
+
+    #[config(default = 10240)]
     pub write_queue_cap: usize,
-    #[serde(with = "humantime_serde")]
+
+    // #[config(partial_attr(serde(with = "humantime_serde")))]
+    #[config(default = Duration::from_millis(500))]
     pub retry_gap: Duration,
-    #[serde(with = "humantime_serde")]
+
+    // #[config(partial_attr(serde(with = "humantime_serde")))]
+    #[config(default = Duration::from_secs(1))]
     pub pull_timeout: Duration,
+
+    #[config(default = false)]
     pub accept_invalid_certs: bool,
+
+    #[config(default = false)]
     pub accept_invalid_hostnames: bool,
+
+    #[config(default_t = vec![])]
     pub local_address: Vec<IpAddr>,
+
+    #[config(default = 5)]
     pub max_speculative: usize,
+
+    #[config(default = WriteMethod::Mmap)]
     pub write_method: WriteMethod,
+
+    #[config(default = 3)]
     pub retry_times: usize,
+
+    #[config(default = 8 * 1024)]
     pub chunk_window: u64,
+
+    #[config(default = false)]
     pub pre_allocate: bool,
+
+    #[config(default = false)]
     pub parse_filename: bool,
 }
 
-impl Default for DownloadConfig {
-    fn default() -> Self {
-        Self {
-            save_dir: dirs::download_dir().unwrap_or_default(),
-            file_name: String::new(),
-            threads: 32,
-            proxy: Proxy::System,
-            headers: HashMap::new(),
-            min_chunk_size: 500 * 1024,
-            write_buffer_size: 16 * 1024 * 1024,
-            write_queue_cap: 10240,
-            retry_gap: Duration::from_millis(500),
-            pull_timeout: Duration::from_secs(5),
-            accept_invalid_certs: false,
-            accept_invalid_hostnames: false,
-            local_address: Vec::new(),
-            max_speculative: 3,
-            write_method: WriteMethod::Mmap,
-            retry_times: 3,
-            chunk_window: 8 * 1024,
-            pre_allocate: false,
-            parse_filename: false,
-        }
-    }
-}
-
 impl DownloadConfig {
-    pub fn to_ui_download_config(&self) -> crate::ui::DownloadConfig {
-        crate::ui::DownloadConfig {
+    pub fn to_ui_download_config(&self) -> UiDownloadConfig {
+        UiDownloadConfig {
             accept_invalid_certs: self.accept_invalid_certs,
             accept_invalid_hostnames: self.accept_invalid_hostnames,
             headers: self
@@ -105,8 +116,8 @@ impl DownloadConfig {
     }
 }
 
-impl From<&crate::ui::DownloadConfig> for DownloadConfig {
-    fn from(value: &crate::ui::DownloadConfig) -> Self {
+impl From<&UiDownloadConfig> for DownloadConfig {
+    fn from(value: &UiDownloadConfig) -> Self {
         Self {
             save_dir: value.save_dir.as_str().into(),
             file_name: value.file_name.to_string(),
@@ -143,31 +154,29 @@ impl From<&crate::ui::DownloadConfig> for DownloadConfig {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, InheritConfig)]
 pub struct GeneralConfig {
+    #[config(default = 2)]
     pub max_concurrency: usize,
+
+    #[config(default = false)]
     pub auto_start: bool,
+
+    #[config(default = false)]
     pub exit_after_download: bool,
+
+    #[config(default = false)]
     pub ask_before_download: bool,
+
+    #[config(default_t = HashSet::new())]
     pub skip_headers: HashSet<String>,
+
+    #[config(default = false)]
     pub run_as_admin: bool,
 }
 
-impl Default for GeneralConfig {
-    fn default() -> Self {
-        Self {
-            max_concurrency: 2,
-            auto_start: false,
-            exit_after_download: false,
-            ask_before_download: false,
-            skip_headers: HashSet::new(),
-            run_as_admin: false,
-        }
-    }
-}
-
-impl From<&crate::ui::GeneralConfig> for GeneralConfig {
-    fn from(value: &crate::ui::GeneralConfig) -> Self {
+impl From<&UiGeneralConfig> for GeneralConfig {
+    fn from(value: &UiGeneralConfig) -> Self {
         Self {
             max_concurrency: value.max_concurrency as usize,
             auto_start: value.auto_start,
@@ -185,8 +194,8 @@ impl From<&crate::ui::GeneralConfig> for GeneralConfig {
 }
 
 impl GeneralConfig {
-    pub fn to_ui_general_config(&self) -> crate::ui::GeneralConfig {
-        crate::ui::GeneralConfig {
+    pub fn to_ui_general_config(&self) -> UiGeneralConfig {
+        UiGeneralConfig {
             max_concurrency: self.max_concurrency as i32,
             auto_start: self.auto_start,
             exit_after_download: self.exit_after_download,

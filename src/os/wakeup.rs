@@ -1,4 +1,4 @@
-use crate::{ui::MainWindow, utils::LogErr};
+use crate::{MainWindow, utils::LogErr};
 use i_slint_backend_winit::{WinitWindowAccessor, winit::window::UserAttentionType};
 use slint::ComponentHandle;
 

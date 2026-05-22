@@ -352,6 +352,14 @@ export component Settings inherits VerticalLayout {
                 }
 
                 Help {
+                    tooltip: "按文件后缀记住上次使用的保存文件夹\n新建相同后缀的任务时会自动填入该目录";
+                    CheckBox {
+                        text: "记住下载位置";
+                        checked <=> general_config.remember-download-location;
+                    }
+                }
+
+                Help {
                     tooltip: "在下载任务完成后，如果检测到软件处于托盘，则会自动退出软件";
 
                     CheckBox {

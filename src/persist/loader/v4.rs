@@ -72,6 +72,7 @@ impl From<GeneralConfig> for crate::persist::GeneralConfig {
             auto_start: c.auto_start,
             exit_after_download: c.exit_after_download,
             ask_before_download: false,
+            remember_download_location: false,
             skip_headers: HashSet::new(),
             run_as_admin: false,
         }
@@ -138,6 +139,7 @@ impl From<DatabaseInner> for crate::persist::DatabaseInner {
             data: db.data.into_iter().map(|(k, v)| (k, v.into())).collect(),
             download_config: Mutex::new(db.download_config.into_inner().into()),
             general_config: Mutex::new(db.general_config.into_inner().into()),
+            ext_save_dirs: Mutex::new(HashMap::new()),
             max_gid: db.max_gid,
         }
     }

@@ -11,6 +11,7 @@ use dashmap::DashMap;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     io::Write,
     ops::Range,
     path::PathBuf,
@@ -39,6 +40,7 @@ pub struct DatabaseInner {
     pub data: DashMap<i32, DatabaseEntry>,
     pub download_config: Mutex<DownloadConfig>,
     pub general_config: Mutex<GeneralConfig>,
+    pub ext_save_dirs: Mutex<HashMap<String, PathBuf>>,
     pub max_gid: AtomicI32,
 }
 
@@ -71,6 +73,18 @@ impl DatabaseInner {
 
     pub fn is_ask_before_download(&self) -> bool {
         self.general_config.lock().ask_before_download
+    }
+
+    pub fn is_remember_download_location(&self) -> bool {
+        self.general_config.lock().remember_download_location
+    }
+
+    pub fn get_save_dir_for_ext(&self, ext: &str) -> Option<PathBuf> {
+        self.ext_save_dirs.lock().get(ext).cloned()
+    }
+
+    pub fn set_save_dir_for_ext(&self, ext: String, dir: PathBuf) {
+        self.ext_save_dirs.lock().insert(ext, dir);
     }
 }
 
@@ -210,6 +224,20 @@ impl Database {
     pub fn is_ask_before_download(&self) -> bool {
         self.inner.is_ask_before_download()
     }
+
+    pub fn is_remember_download_location(&self) -> bool {
+        self.inner.is_remember_download_location()
+    }
+
+    pub fn get_save_dir_for_ext(&self, ext: &str) -> Option<PathBuf> {
+        self.inner.get_save_dir_for_ext(ext)
+    }
+
+    pub fn set_save_dir_for_ext(&self, ext: String, dir: PathBuf) {
+        self.inner.set_save_dir_for_ext(ext, dir);
+        self.is_dirty.store(true, Ordering::Relaxed);
+    }
+
 }
 
 impl Drop for Database {

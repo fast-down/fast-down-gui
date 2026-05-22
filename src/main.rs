@@ -8,7 +8,7 @@ use fast_down_gui::{
     os::{attach_console, get_auto_start, is_admin, setup_tray, try_restart_as_admin},
     persist::{DB_DIR, Database},
     ui::*,
-    utils::{LogErr, show_task_dialog},
+    utils::{LogErr, apply_remembered_save_dir, show_task_dialog},
 };
 use file_alloc::init_fast_alloc;
 use rfd::FileDialog;
@@ -233,18 +233,32 @@ async fn main() -> color_eyre::Result<()> {
         let list_model = list_model.clone();
         let db = app.db.clone();
         move || {
-            let url = Clipboard::new()
+            let clipboard_url = Clipboard::new()
                 .ok()
                 .and_then(|mut c| c.get_text().ok())
-                .filter(|s| Url::parse(s).is_ok_and(|u| matches!(u.scheme(), "http" | "https")))
-                .unwrap_or_default();
+                .and_then(|s| {
+                    Url::parse(&s)
+                        .ok()
+                        .filter(|u| matches!(u.scheme(), "http" | "https"))
+                });
+            let url_text = clipboard_url
+                .as_ref()
+                .map(|u| u.as_str())
+                .unwrap_or("")
+                .to_shared_string();
+            let mut config = db.get_ui_download_config();
+            if let Some(ref url) = clipboard_url {
+                apply_remembered_save_dir(&mut config, url, &db);
+            }
             let app = app.clone();
             let list_model = list_model.clone();
+            let db = db.clone();
             let _ = show_task_dialog(
-                url.into(),
+                url_text,
                 DialogType::AddTask,
-                db.get_ui_download_config(),
+                config,
                 false,
+                db.clone(),
                 move |urls, config, _| {
                     let valid_urls = urls.lines().filter_map(|s| {
                         Url::parse(s)
@@ -252,7 +266,9 @@ async fn main() -> color_eyre::Result<()> {
                             .filter(|u| matches!(u.scheme(), "http" | "https"))
                     });
                     for url in valid_urls {
-                        start_new_entry(&app, url, &config, &list_model);
+                        let mut task_config = config.clone();
+                        apply_remembered_save_dir(&mut task_config, &url, &db);
+                        start_new_entry(&app, url, &task_config, &list_model);
                     }
                 },
             )
@@ -285,6 +301,7 @@ async fn main() -> color_eyre::Result<()> {
                 DialogType::EditTask,
                 entry.config.to_ui_download_config(),
                 false,
+                db.clone(),
                 move |urls, config, _| {
                     let mut valid_urls = urls.lines().filter_map(|s| {
                         Url::parse(s)

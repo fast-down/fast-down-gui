@@ -147,6 +147,7 @@ pub struct GeneralConfig {
     pub auto_start: bool,
     pub exit_after_download: bool,
     pub ask_before_download: bool,
+    pub remember_download_location: bool,
     pub skip_headers: HashSet<String>,
     pub run_as_admin: bool,
 }
@@ -158,6 +159,7 @@ impl Default for GeneralConfig {
             auto_start: false,
             exit_after_download: false,
             ask_before_download: false,
+            remember_download_location: false,
             skip_headers: HashSet::new(),
             run_as_admin: false,
         }
@@ -171,6 +173,7 @@ impl From<&crate::ui::GeneralConfig> for GeneralConfig {
             auto_start: value.auto_start,
             exit_after_download: value.exit_after_download,
             ask_before_download: value.ask_before_download,
+            remember_download_location: value.remember_download_location,
             skip_headers: value
                 .skip_headers
                 .split('\n')
@@ -189,6 +192,7 @@ impl GeneralConfig {
             auto_start: self.auto_start,
             exit_after_download: self.exit_after_download,
             ask_before_download: self.ask_before_download,
+            remember_download_location: self.remember_download_location,
             skip_headers: self.skip_headers.iter().join("\n").into(),
             run_as_admin: self.run_as_admin,
         }

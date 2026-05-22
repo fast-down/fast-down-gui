@@ -3,7 +3,7 @@ use crate::{
     fmt::format_size,
     persist::{self, Database},
     ui::{self, DownloadConfig, EntryData, GeneralConfig, MainWindow},
-    utils::LogErr,
+    utils::{LogErr, remember_from_path},
 };
 use auto_launch::AutoLaunch;
 use slint::{Model, SharedString, Weak};
@@ -43,6 +43,7 @@ impl App {
         move |event| match event {
             DownloadEvent::Info(info) => {
                 file_size = info.file_size;
+                remember_from_path(&app.db, &info.file_name, &info.file_path);
                 let _ = app
                     .db
                     .init_entry(gid, *info.clone())

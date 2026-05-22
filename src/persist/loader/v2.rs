@@ -122,10 +122,12 @@ impl From<DatabaseInner> for crate::persist::DatabaseInner {
                 auto_start: false,
                 exit_after_download: false,
                 ask_before_download: false,
+                remember_download_location: false,
                 skip_headers: HashSet::new(),
                 run_as_admin: false,
             }),
             download_config: Mutex::new(db.config.into_inner().into()),
+            ext_save_dirs: Mutex::new(HashMap::new()),
             max_gid: db.max_gid,
         }
     }

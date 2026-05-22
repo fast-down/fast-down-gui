@@ -36,6 +36,20 @@ export component TaskDialog inherits Window {
     callback confirm(string, DownloadConfig, bool);
     callback browse_folder();
     callback canceled();
+    callback urls_changed(string);
+    callback save_dir_edited_by_user();
+
+    changed urls => {
+        if type == DialogType.AddTask {
+            urls_changed(urls);
+        }
+    }
+
+    changed download_config.save-dir => {
+        if type == DialogType.AddTask {
+            save_dir_edited_by_user();
+        }
+    }
 
     public function set_save_dir(dir: string) {
         download_config.save-dir = dir;

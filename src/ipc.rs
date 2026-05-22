@@ -2,7 +2,7 @@ use crate::{
     core::{App, start_new_entry},
     os::wakeup_window,
     ui::{DialogType, EntryData},
-    utils::{LogErr, parse_header, show_task_dialog},
+    utils::{LogErr, apply_remembered_save_dir, parse_header, show_task_dialog},
 };
 use crossfire::mpsc;
 use interprocess::local_socket::{
@@ -85,13 +85,16 @@ pub async fn init_ipc(app: App, list_model: Rc<VecModel<EntryData>>) -> color_ey
                             .into();
                     }
                     if app.db.is_ask_before_download() {
+                        apply_remembered_save_dir(&mut config, &e.url, &app.db);
                         let app = app.clone();
                         let list_model = list_model.clone();
+                        let db = app.db.clone();
                         let _ = show_task_dialog(
                             e.url.to_shared_string(),
                             DialogType::AddTask,
                             config,
                             true,
+                            db.clone(),
                             move |urls, config, bg_download| {
                                 let valid_urls = urls.lines().filter_map(|s| {
                                     Url::parse(s)
@@ -99,7 +102,9 @@ pub async fn init_ipc(app: App, list_model: Rc<VecModel<EntryData>>) -> color_ey
                                         .filter(|u| matches!(u.scheme(), "http" | "https"))
                                 });
                                 for url in valid_urls {
-                                    start_new_entry(&app, url, &config, &list_model);
+                                    let mut task_config = config.clone();
+                                    apply_remembered_save_dir(&mut task_config, &url, &db);
+                                    start_new_entry(&app, url, &task_config, &list_model);
                                 }
                                 if !bg_download && let Some(ui) = app.ui.upgrade() {
                                     wakeup_window(&ui);
@@ -108,6 +113,7 @@ pub async fn init_ipc(app: App, list_model: Rc<VecModel<EntryData>>) -> color_ey
                         )
                         .log_err("任务对话框失败");
                     } else {
+                        apply_remembered_save_dir(&mut config, &e.url, &app.db);
                         start_new_entry(&app, e.url, &config, &list_model);
                     }
                 }

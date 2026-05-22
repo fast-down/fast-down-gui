@@ -1,7 +1,8 @@
 use std::borrow::Cow;
+use url::Url;
 
 /// 校验提取出来的字符是否像一个真实的扩展名
-fn is_extension(ext: &str) -> bool {
+pub fn is_extension(ext: &str) -> bool {
     !ext.is_empty() && ext.len() <= 16 && ext.chars().all(|c| c.is_ascii_graphic())
 }
 
@@ -34,6 +35,26 @@ pub fn auto_ext<'a>(file_name: &'a str, content_type: Option<&str>) -> Cow<'a, s
         return Cow::Owned(format!("{}.{}", file_name, ext));
     }
     Cow::Borrowed(file_name)
+}
+
+/// 从文件名提取小写带点后缀键，如 `.zip`；无有效后缀时返回 `None`。
+pub fn extension_key(file_name: &str) -> Option<String> {
+    let name = file_name.trim();
+    let pos = name.rfind('.')?;
+    let ext = &name[pos + 1..];
+    if !is_extension(ext) {
+        return None;
+    }
+    Some(format!(".{}", ext.to_ascii_lowercase()))
+}
+
+/// 从 URL 路径最后一段提取后缀键。
+pub fn extension_key_from_url(url: &Url) -> Option<String> {
+    let segment = url.path_segments()?.last()?.trim();
+    if segment.is_empty() {
+        return None;
+    }
+    extension_key(segment)
 }
 
 #[cfg(test)]
@@ -77,5 +98,24 @@ mod tests {
         // 测试用例 9：无后缀名，且 content_type 为 application/octet-stream
         let res = auto_ext("视频", Some("application/octet-stream"));
         assert_eq!("视频", res);
+    }
+
+    #[test]
+    fn test_extension_key() {
+        assert_eq!(extension_key("archive.zip"), Some(".zip".into()));
+        assert_eq!(extension_key("视频.MP4"), Some(".mp4".into()));
+        assert_eq!(extension_key("noext"), None);
+        assert_eq!(extension_key(".gitignore"), Some(".gitignore".into()));
+        assert_eq!(extension_key(""), None);
+    }
+
+    #[test]
+    fn test_extension_key_from_url() {
+        let url = Url::parse("https://example.com/files/release.zip").unwrap();
+        assert_eq!(extension_key_from_url(&url), Some(".zip".into()));
+        let url = Url::parse("https://example.com/noext").unwrap();
+        assert_eq!(extension_key_from_url(&url), None);
+        let url = Url::parse("https://example.com/").unwrap();
+        assert_eq!(extension_key_from_url(&url), None);
     }
 }

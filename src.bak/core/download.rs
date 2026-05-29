@@ -49,7 +49,7 @@ pub async fn download(
     cancel_token: CancellationToken,
     mut entry: Option<EntryData>,
     mut on_event: impl FnMut(DownloadEvent) + Send + Sync + 'static,
-) -> color_eyre::Result<()> {
+) -> eyre::Result<()> {
     info!(url = url.as_str(), config = ?config, "启动下载");
     let result = async {
         let file_exists = matches!(&entry, Some(entry) if fs::try_exists(&entry.file_path).await.unwrap_or(false));
@@ -151,7 +151,7 @@ pub async fn download(
                 .await?;
             file.allocate(total_size).await?;
         }
-        Ok::<_, color_eyre::Report>((
+        Ok::<_, eyre::Report>((
             task,
             save_path,
             cancel_token.clone(),

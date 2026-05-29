@@ -33,7 +33,7 @@ pub enum IpcMessage {
 }
 
 /// 这是用户正常双击运行软件时，检查是否已经有在运行的实例
-pub async fn check_ipc_and_wake() -> color_eyre::Result<()> {
+pub async fn check_ipc_and_wake() -> eyre::Result<()> {
     let ns_name = NS_NAME.to_ns_name::<GenericNamespaced>()?;
     if let Ok(mut stream) = Stream::connect(ns_name).await {
         tracing::info!("发现已有实例，正在发送唤醒信号...");
@@ -50,7 +50,7 @@ pub async fn check_ipc_and_wake() -> color_eyre::Result<()> {
 pub async fn init_ipc(
     app: AppInner,
     list_model: Rc<VecModel<EntryData>>,
-) -> color_eyre::Result<()> {
+) -> eyre::Result<()> {
     let ns_name = NS_NAME.to_ns_name::<GenericNamespaced>()?;
     #[allow(unused_mut)]
     let mut options = ListenerOptions::new().name(ns_name).try_overwrite(true);

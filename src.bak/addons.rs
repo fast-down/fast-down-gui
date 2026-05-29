@@ -17,7 +17,7 @@ pub const CHROME_EXT_IDS: &[&str] = &[
 pub const FIREFOX_EXT_ID: &str = "fast-down@s121.top";
 
 /// 全平台自动注册 Native Messaging
-pub fn auto_register() -> color_eyre::Result<()> {
+pub fn auto_register() -> eyre::Result<()> {
     let exe_path = std::env::current_exe()?;
     let exe_path_str = exe_path.to_string_lossy();
 
@@ -48,7 +48,7 @@ pub fn auto_register() -> color_eyre::Result<()> {
 }
 
 #[cfg(target_os = "windows")]
-fn register(chrome_json: &str, firefox_json: &str) -> color_eyre::Result<()> {
+fn register(chrome_json: &str, firefox_json: &str) -> eyre::Result<()> {
     use winreg::RegKey;
     use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 
@@ -101,8 +101,8 @@ fn register(chrome_json: &str, firefox_json: &str) -> color_eyre::Result<()> {
 }
 
 #[cfg(target_os = "macos")]
-fn register(chrome_json: &str, firefox_json: &str) -> color_eyre::Result<()> {
-    use color_eyre::eyre::ContextCompat;
+fn register(chrome_json: &str, firefox_json: &str) -> eyre::Result<()> {
+    use eyre::eyre::ContextCompat;
 
     let home = dirs::home_dir().context("无法获取 home 目录")?;
     let base = home.join("Library/Application Support");
@@ -126,8 +126,8 @@ fn register(chrome_json: &str, firefox_json: &str) -> color_eyre::Result<()> {
 }
 
 #[cfg(target_os = "linux")]
-fn register(chrome_json: &str, firefox_json: &str) -> color_eyre::Result<()> {
-    use color_eyre::eyre::ContextCompat;
+fn register(chrome_json: &str, firefox_json: &str) -> eyre::Result<()> {
+    use eyre::eyre::ContextCompat;
 
     let home = dirs::home_dir().context("无法获取 home 目录")?;
     let config = dirs::config_dir().unwrap_or_else(|| home.join(".config"));
@@ -187,7 +187,7 @@ fn write_native_message<T: serde::Serialize>(msg: &T) {
 }
 
 /// 作为代理进程，接管浏览器的请求并转交给主程序
-pub async fn handle_browser_request() -> color_eyre::Result<()> {
+pub async fn handle_browser_request() -> eyre::Result<()> {
     let payload = read_native_message().unwrap_or(IpcMessage::WakeUp);
     let msg = serde_json::to_string(&payload)?;
     let ns_name = NS_NAME.to_ns_name::<GenericNamespaced>()?;

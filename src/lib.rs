@@ -1,14 +1,13 @@
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
-// pub mod addons;
+pub mod addons;
 pub mod core;
-// pub mod fmt;
-// pub mod ipc;
-// pub mod os;
-// pub mod store;
-// pub mod tray;
-// pub mod ui;
+pub mod fmt;
+pub mod ipc;
+pub mod os;
+pub mod store;
+pub mod ui;
 pub mod utils;
 
 slint::include_modules!();

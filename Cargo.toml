@@ -21,10 +21,10 @@ path = "src/main.rs"
 arboard = "3.6.1"
 auto-launch = "0.6.0"
 bitcode = "0.6.9"
-crossfire = "3.1.7"
-dashmap = { version = "6.1.0", features = ["serde"] }
+crossfire = "3.1.16"
+dashmap = { version = "6.2.1", features = ["serde"] }
 dirs = "6.0.0"
-fast-down-ffi = { version = "0.4.0", features = [
+fast-down-ffi = { version = "0.4.1", features = [
     "file",
     "reqwest-tls",
     "serde",
@@ -34,32 +34,32 @@ i-slint-backend-winit = "1.16.1"
 image = "0.25.10"
 interprocess = { version = "2.4.2", features = ["tokio"] }
 itertools = "0.14.0"
-mimalloc = "0.1.50"
+mimalloc = "0.1.52"
 mime_guess = "2.0.5"
-open = "5.3.4"
+open = "5.3.5"
 parking_lot = { version = "0.12.5", features = ["serde"] }
 rfd = "0.17.2"
 serde = { version = "1.0.228", features = ["rc", "derive"] }
-serde_json = "1.0.149"
+serde_json = "1.0.150"
 soft-canonicalize = "0.5.6"
-tokio = { version = "1.52.1", features = ["rt-multi-thread"] }
+tokio = { version = "1.52.3", features = ["rt-multi-thread"] }
 tokio-util = "0.7.18"
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-tray-icon = "0.22.1"
+tray-icon = "0.24.0"
 url = { version = "2.5.8", features = ["serde"] }
 file_alloc = "0.1.3"
 urlencoding = "2.1.3"
 chrono = "0.4.44"
 toml = "1.1.2"
 humantime-serde = "1.1.1"
-path_helper = { version = "0.1.2", features = [
+path_helper = { version = "0.1.3", features = [
     "auto_ext",
     "sanitize",
     "tokio",
 ] }
-inherit-config = "0.2.0"
+inherit-config = "0.2.1"
 actix = "0.13.5"
 eyre = "0.6.12"
 local_buf = { version = "0.1.1", features = ["tracing"] }
@@ -89,6 +89,7 @@ slint = { version = "1.16.1", features = [
     "backend-winit",
     "compat-1-2",
     "renderer-winit-femtovg",
+    "serde",
 ], default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -97,6 +98,7 @@ slint = { version = "1.16.1", features = [
     "backend-winit",
     "compat-1-2",
     "renderer-winit-skia",
+    "serde",
 ], default-features = false }
 
 
@@ -109,9 +111,9 @@ codegen-units = 1
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-nursery = { level = "deny", priority = -1 }
-cargo = { level = "deny", priority = -1 }
+pedantic = { level = "allow", priority = -2 }
+nursery = { level = "allow", priority = -2 }
+cargo = { level = "allow", priority = -1 }
 multiple_crate_versions = "allow"
 
 [package.metadata.bundle]

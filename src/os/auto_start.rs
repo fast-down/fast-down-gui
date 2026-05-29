@@ -1,8 +1,8 @@
 use auto_launch::{AutoLaunch, AutoLaunchBuilder};
-use color_eyre::eyre::{Context, ContextCompat};
+use eyre::{Context, ContextCompat};
 use std::env;
 
-pub fn get_auto_start() -> color_eyre::Result<AutoLaunch> {
+pub fn get_auto_start() -> eyre::Result<AutoLaunch> {
     let app_name = "fast-down";
     let app_path = env::current_exe().context("无法获取当前程序路径")?;
     let app_path = app_path.to_str().context("无法获取当前程序路径")?;

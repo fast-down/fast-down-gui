@@ -1,8 +1,8 @@
-use crate::{UiDownloadConfig, UiGeneralConfig, utils::parse_header_hashmap};
+use crate::utils::parse_header_hashmap;
 use fast_down_ffi::{Proxy, WriteMethod};
 use inherit_config::InheritConfig;
 use itertools::Itertools;
-use slint::ToSharedString;
+use slint::SharedString;
 use std::{
     collections::{HashMap, HashSet},
     net::IpAddr,
@@ -15,17 +15,8 @@ pub struct DownloadConfig {
     #[config(default_t = dirs::download_dir().unwrap_or_default())]
     pub save_dir: PathBuf,
 
-    #[config(default_t = String::new())]
-    pub file_name: String,
-
     #[config(default = 32)]
     pub threads: usize,
-
-    #[config(default = Proxy::System)]
-    pub proxy: Proxy<String>,
-
-    #[config(default_t = HashMap::new())]
-    pub headers: HashMap<String, String>,
 
     #[config(default = 500 * 1024)]
     pub min_chunk_size: u64,
@@ -36,28 +27,8 @@ pub struct DownloadConfig {
     #[config(default = 10240)]
     pub write_queue_cap: usize,
 
-    // #[config(partial_attr(serde(with = "humantime_serde")))]
-    #[config(default = Duration::from_millis(500))]
-    pub retry_gap: Duration,
-
-    // #[config(partial_attr(serde(with = "humantime_serde")))]
-    #[config(default = Duration::from_secs(1))]
-    pub pull_timeout: Duration,
-
-    #[config(default = false)]
-    pub accept_invalid_certs: bool,
-
-    #[config(default = false)]
-    pub accept_invalid_hostnames: bool,
-
-    #[config(default_t = vec![])]
-    pub local_address: Vec<IpAddr>,
-
     #[config(default = 5)]
     pub max_speculative: usize,
-
-    #[config(default = WriteMethod::Mmap)]
-    pub write_method: WriteMethod,
 
     #[config(default = 3)]
     pub retry_times: usize,
@@ -65,16 +36,28 @@ pub struct DownloadConfig {
     #[config(default = 8 * 1024)]
     pub chunk_window: u64,
 
-    #[config(default = false)]
-    pub pre_allocate: bool,
+    #[config(default = Duration::from_millis(500))]
+    #[config(partial_attr(serde(with = "humantime_serde")))]
+    pub retry_gap: Duration,
 
-    #[config(default = false)]
+    #[config(default = Duration::from_secs(1))]
+    #[config(partial_attr(serde(with = "humantime_serde")))]
+    pub pull_timeout: Duration,
+
+    pub file_name: SharedString,
+    pub proxy: Proxy<SharedString>,
+    pub pre_allocate: bool,
     pub parse_filename: bool,
+    pub accept_invalid_certs: bool,
+    pub accept_invalid_hostnames: bool,
+    pub write_method: WriteMethod,
+    pub headers: HashMap<String, String>,
+    pub local_address: Vec<IpAddr>,
 }
 
 impl DownloadConfig {
-    pub fn to_ui_download_config(&self) -> UiDownloadConfig {
-        UiDownloadConfig {
+    pub fn to_ui_download_config(&self) -> crate::UiDownloadConfig {
+        crate::UiDownloadConfig {
             accept_invalid_certs: self.accept_invalid_certs,
             accept_invalid_hostnames: self.accept_invalid_hostnames,
             headers: self
@@ -91,12 +74,11 @@ impl DownloadConfig {
                 .into(),
             max_speculative: self.max_speculative as i32,
             min_chunk_size: self.min_chunk_size as i32,
-            proxy: match self.proxy.as_deref() {
-                Proxy::No => "null",
-                Proxy::System => "",
+            proxy: match self.proxy.clone() {
+                Proxy::No => "null".into(),
+                Proxy::System => "".into(),
                 Proxy::Custom(proxy) => proxy,
-            }
-            .into(),
+            },
             pull_timeout_ms: self.pull_timeout.as_millis() as i32,
             retry_gap_ms: self.retry_gap.as_millis() as i32,
             save_dir: self.save_dir.to_string_lossy().as_ref().into(),
@@ -110,22 +92,22 @@ impl DownloadConfig {
             retry_times: self.retry_times as i32,
             chunk_window: self.chunk_window as i32,
             pre_allocate: self.pre_allocate,
-            file_name: self.file_name.to_shared_string(),
+            file_name: self.file_name.clone(),
             parse_filename: self.parse_filename,
         }
     }
 }
 
-impl From<&UiDownloadConfig> for DownloadConfig {
-    fn from(value: &UiDownloadConfig) -> Self {
+impl From<&crate::UiDownloadConfig> for DownloadConfig {
+    fn from(value: &crate::UiDownloadConfig) -> Self {
         Self {
             save_dir: value.save_dir.as_str().into(),
-            file_name: value.file_name.to_string(),
+            file_name: value.file_name.clone(),
             threads: value.threads as usize,
             proxy: match value.proxy.as_str() {
                 "" => Proxy::System,
                 "null" => Proxy::No,
-                proxy => Proxy::Custom(proxy.to_string()),
+                _ => Proxy::Custom(value.proxy.clone()),
             },
             headers: parse_header_hashmap(&value.headers),
             min_chunk_size: value.min_chunk_size as u64,
@@ -158,25 +140,15 @@ impl From<&UiDownloadConfig> for DownloadConfig {
 pub struct GeneralConfig {
     #[config(default = 2)]
     pub max_concurrency: usize,
-
-    #[config(default = false)]
     pub auto_start: bool,
-
-    #[config(default = false)]
     pub exit_after_download: bool,
-
-    #[config(default = false)]
     pub ask_before_download: bool,
-
-    #[config(default_t = HashSet::new())]
-    pub skip_headers: HashSet<String>,
-
-    #[config(default = false)]
     pub run_as_admin: bool,
+    pub skip_headers: HashSet<String>,
 }
 
-impl From<&UiGeneralConfig> for GeneralConfig {
-    fn from(value: &UiGeneralConfig) -> Self {
+impl From<&crate::UiGeneralConfig> for GeneralConfig {
+    fn from(value: &crate::UiGeneralConfig) -> Self {
         Self {
             max_concurrency: value.max_concurrency as usize,
             auto_start: value.auto_start,
@@ -194,8 +166,8 @@ impl From<&UiGeneralConfig> for GeneralConfig {
 }
 
 impl GeneralConfig {
-    pub fn to_ui_general_config(&self) -> UiGeneralConfig {
-        UiGeneralConfig {
+    pub fn to_ui_general_config(&self) -> crate::UiGeneralConfig {
+        crate::UiGeneralConfig {
             max_concurrency: self.max_concurrency as i32,
             auto_start: self.auto_start,
             exit_after_download: self.exit_after_download,

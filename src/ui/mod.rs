@@ -1,18 +1,36 @@
-struct Ping(usize);
-impl Message for Ping {
-    type Result = usize;
+// pub struct UiActor {}
+// impl Actor for UiActor {
+//     type Context = Context<Self>;
+// }
+// impl UiActor {
+//     pub fn new() -> Self {
+//         Self {}
+//     }
+// }
+
+use actix::prelude::*;
+use slint::SharedString;
+
+#[derive(Debug, Message)]
+#[rtype(result = "()")]
+pub struct DownloadInfo {
+    pub gid: i32,
+    pub filename: SharedString,
+    pub path: SharedString,
+    pub threads: usize,
+    pub total_size: u64,
 }
 
-struct MyActor {
-    count: usize,
+#[derive(Debug, Message)]
+#[rtype(result = "()")]
+pub struct UpdateCurSize {
+    pub gid: i32,
+    pub size: u64,
 }
-impl Actor for MyActor {
-    type Context = Context<Self>;
-}
-impl Handler<Ping> for MyActor {
-    type Result = usize;
-    fn handle(&mut self, msg: Ping, _: &mut Context<Self>) -> Self::Result {
-        self.count += msg.0;
-        self.count
-    }
+
+#[derive(Debug, Message)]
+#[rtype(result = "()")]
+pub struct UpdateTotalSize {
+    pub gid: i32,
+    pub size: u64,
 }

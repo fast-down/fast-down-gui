@@ -1,11 +1,18 @@
-use crate::{core::AppInner, os::wakeup_window};
-use color_eyre::eyre::Context;
+use actix::prelude::*;
+use eyre::Context;
 use tray_icon::{
     MouseButton, TrayIcon, TrayIconBuilder, TrayIconEvent,
     menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
 };
 
-pub fn setup_tray(app: AppInner) -> color_eyre::Result<TrayIcon> {
+use crate::{
+    MainWindow,
+    core::app::{AppSupervisor, Exit, ShowWakeup},
+    os::wakeup_window,
+};
+use slint::ComponentHandle;
+
+pub fn setup_tray(app: Addr<AppSupervisor>, ui: &MainWindow) -> eyre::Result<TrayIcon> {
     let icon = {
         #[cfg(target_os = "macos")]
         let bytes = include_bytes!("../../assets/tray-icon-mac.png");
@@ -36,39 +43,34 @@ pub fn setup_tray(app: AppInner) -> color_eyre::Result<TrayIcon> {
         .with_menu(Box::new(tray_menu))
         .with_menu_on_left_click(false)
         .build()?;
-    TrayIconEvent::set_event_handler(Some({
-        let ui = app.ui.clone();
-        move |event| match event {
-            TrayIconEvent::Click {
-                button: MouseButton::Left,
-                ..
-            }
-            | TrayIconEvent::DoubleClick {
-                button: MouseButton::Left,
-                ..
-            } => {
-                let _ = ui.upgrade_in_event_loop(|ui| {
-                    wakeup_window(&ui);
-                });
-            }
-            _ => {}
+    let ui_weak = ui.as_weak();
+    TrayIconEvent::set_event_handler(Some(move |event| match event {
+        TrayIconEvent::Click {
+            button: MouseButton::Left,
+            ..
         }
+        | TrayIconEvent::DoubleClick {
+            button: MouseButton::Left,
+            ..
+        } => {
+            let _ = ui_weak.upgrade_in_event_loop(|ui| {
+                wakeup_window(&ui);
+            });
+        }
+        _ => {}
     }));
     MenuEvent::set_event_handler(Some({
-        let app = app.clone();
         let show_item_id = show_item.into_id();
         let pause_all_item_id = pause_all_item.into_id();
         let quit_item_id = quit_item.into_id();
         move |event: MenuEvent| {
             let id = event.id;
             if id == show_item_id {
-                let _ = app.ui.upgrade_in_event_loop(|ui| {
-                    wakeup_window(&ui);
-                });
+                app.do_send(ShowWakeup);
             } else if id == pause_all_item_id {
-                app.task_set.cancel_all();
+                app.do_send(crate::core::app::PauseAll);
             } else if id == quit_item_id {
-                app.exit();
+                app.do_send(Exit);
             }
         }
     }));

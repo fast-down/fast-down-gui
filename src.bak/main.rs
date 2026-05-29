@@ -51,8 +51,8 @@ fn init_tracing() -> WorkerGuard {
 }
 
 #[tokio::main]
-async fn main() -> color_eyre::Result<()> {
-    color_eyre::install()?;
+async fn main() -> eyre::Result<()> {
+    eyre::install()?;
 
     let args: Vec<_> = std::env::args().collect();
     if args

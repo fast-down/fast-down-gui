@@ -1,6 +1,6 @@
 use std::process::{Command, Stdio};
 
-pub async fn spawn_self() -> color_eyre::Result<()> {
+pub async fn spawn_self() -> eyre::Result<()> {
     let exe_path = std::env::current_exe()?;
     let mut cmd = Command::new(exe_path);
     cmd.arg("--hidden")

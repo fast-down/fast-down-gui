@@ -1,4 +1,4 @@
-use color_eyre::eyre::bail;
+use eyre::bail;
 
 /// 检查当前是否以管理员权限运行
 #[cfg(target_os = "windows")]
@@ -36,7 +36,7 @@ pub fn is_admin() -> bool {
 
 /// 以管理员身份重启当前程序
 #[cfg(target_os = "windows")]
-pub fn restart_as_admin() -> color_eyre::Result<()> {
+pub fn restart_as_admin() -> eyre::Result<()> {
     use itertools::Itertools;
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
@@ -80,13 +80,13 @@ pub fn restart_as_admin() -> color_eyre::Result<()> {
 
 /// 以管理员身份重启当前程序（非 Windows 平台暂不支持）
 #[cfg(not(target_os = "windows"))]
-pub fn restart_as_admin() -> color_eyre::Result<()> {
+pub fn restart_as_admin() -> eyre::Result<()> {
     bail!("Running as admin is not supported on this platform")
 }
 
 /// 尝试以管理员身份重启（如果需要）
 #[allow(unused_variables)]
-pub fn try_restart_as_admin(run_as_admin: bool) -> color_eyre::Result<()> {
+pub fn try_restart_as_admin(run_as_admin: bool) -> eyre::Result<()> {
     #[cfg(target_os = "windows")]
     if run_as_admin && !is_admin() {
         tracing::info!("Restarting as administrator...");

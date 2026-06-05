@@ -25,13 +25,10 @@ use serde::{
 };
 use std::collections::HashMap;
 
-#[derive(Serialize, Deserialize, Debug, Default)]
+#[derive(Debug)]
 pub struct SettingsData {
-    #[serde(default)]
     pub download_config: DownloadConfig,
-    #[serde(default)]
     pub general_config: GeneralConfig,
-    #[serde(skip)]
     pub is_dirty: bool,
 }
 

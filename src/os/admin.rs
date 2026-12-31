@@ -37,7 +37,6 @@ pub fn is_admin() -> bool {
 /// 以管理员身份重启当前程序
 #[cfg(target_os = "windows")]
 pub fn restart_as_admin() -> color_eyre::Result<()> {
-    use itertools::Itertools;
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
     use windows::Win32::UI::Shell::ShellExecuteW;
@@ -52,6 +51,7 @@ pub fn restart_as_admin() -> color_eyre::Result<()> {
     let args = std::env::args()
         .skip(1)
         .map(|arg| format!("\"{}\"", arg.replace('\"', "\"\"")))
+        .collect::<Vec<_>>()
         .join(" ");
     let args: Vec<u16> = OsStr::new(&args).encode_wide().chain(Some(0)).collect();
     let cwd: Vec<u16> = std::env::current_dir()?

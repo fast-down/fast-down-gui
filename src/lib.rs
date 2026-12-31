@@ -1,10 +1,10 @@
 pub mod addons;
 pub mod core;
 pub mod fmt;
+pub mod gui;
 pub mod ipc;
+pub mod material;
 pub mod os;
 pub mod persist;
+pub mod ui;
 pub mod utils;
-pub mod ui {
-    slint::include_modules!();
-}

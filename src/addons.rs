@@ -1,13 +1,13 @@
 use crate::{
-    ipc::{IpcMessage, NS_NAME},
+    ipc::{IpcMessage, NS_NAME, send_message_and_wait_ack},
     os::spawn_self,
 };
+use color_eyre::eyre::ContextCompat;
 use interprocess::local_socket::{
     GenericNamespaced,
     tokio::{Stream, prelude::*},
 };
 use std::io::{ErrorKind, Read, Write};
-use tokio::io::AsyncWriteExt;
 
 pub const APP_NAME: &str = "top.s121.fd";
 pub const CHROME_EXT_IDS: &[&str] = &[
@@ -15,6 +15,7 @@ pub const CHROME_EXT_IDS: &[&str] = &[
     "egbcpdbchfloplcckfdknckhfikicidm", // 本地开发的固定 ID
 ];
 pub const FIREFOX_EXT_ID: &str = "fast-down@s121.top";
+const MAX_NATIVE_MESSAGE_SIZE: usize = 1024 * 1024;
 
 /// 全平台自动注册 Native Messaging
 pub fn auto_register() -> color_eyre::Result<()> {
@@ -202,10 +203,20 @@ fn read_native_message() -> Option<IpcMessage> {
     stdin.read_exact(&mut len_bytes).ok()?;
 
     let len = u32::from_ne_bytes(len_bytes) as usize;
+    if len > MAX_NATIVE_MESSAGE_SIZE {
+        return None;
+    }
     let mut buffer = vec![0u8; len];
     stdin.read_exact(&mut buffer).ok()?;
 
-    serde_json::from_slice(&buffer).ok()
+    decode_native_message(&buffer)
+}
+
+fn decode_native_message(buffer: &[u8]) -> Option<IpcMessage> {
+    if buffer.len() > MAX_NATIVE_MESSAGE_SIZE {
+        return None;
+    }
+    serde_json::from_slice(buffer).ok()
 }
 
 /// 给浏览器回复成功标识
@@ -221,12 +232,12 @@ fn write_native_message<T: serde::Serialize>(msg: &T) {
 
 /// 作为代理进程，接管浏览器的请求并转交给主程序
 pub async fn handle_browser_request() -> color_eyre::Result<()> {
-    let payload = read_native_message().unwrap_or(IpcMessage::WakeUp);
-    let msg = serde_json::to_string(&payload)?;
+    let payload =
+        read_native_message().context("浏览器 Native Messaging 消息无效或超过大小限制")?;
     let ns_name = NS_NAME.to_ns_name::<GenericNamespaced>()?;
 
     let mut retries = 0;
-    let mut stream = loop {
+    let stream = loop {
         match Stream::connect(ns_name.clone()).await {
             Ok(s) => break s,
             Err(e) if matches!(e.kind(), ErrorKind::ConnectionRefused | ErrorKind::NotFound) => {
@@ -244,8 +255,27 @@ pub async fn handle_browser_request() -> color_eyre::Result<()> {
         }
     };
 
-    stream.write_all(format!("{msg}\n").as_bytes()).await?;
+    send_message_and_wait_ack(stream, &payload).await?;
     write_native_message(&serde_json::json!({"status": "success"}));
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{IpcMessage, MAX_NATIVE_MESSAGE_SIZE, decode_native_message};
+
+    #[test]
+    fn rejects_oversized_or_malformed_native_messages() {
+        assert!(decode_native_message(&vec![b' '; MAX_NATIVE_MESSAGE_SIZE + 1]).is_none());
+        assert!(decode_native_message(b"not json").is_none());
+    }
+
+    #[test]
+    fn decodes_valid_native_message() {
+        assert!(matches!(
+            decode_native_message(br#"{"type":"WakeUp"}"#),
+            Some(IpcMessage::WakeUp)
+        ));
+    }
 }

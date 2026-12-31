@@ -40,13 +40,14 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-hack
-      - name: Install Slint dependencies
+      - name: Install GUI dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libfontconfig1-dev \
             libxcb-shape0-dev \
             libxcb-xfixes0-dev \
+            libwayland-dev \
             libxkbcommon-dev \
             libxcb1-dev \
             libxcb-render0-dev \
@@ -88,7 +89,7 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-hack
-      - name: Install Slint dependencies
+      - name: Install GUI dependencies
         if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update
@@ -96,6 +97,7 @@ jobs:
             libfontconfig1-dev \
             libxcb-shape0-dev \
             libxcb-xfixes0-dev \
+            libwayland-dev \
             libxkbcommon-dev \
             libxcb1-dev \
             libxcb-render0-dev \
@@ -128,13 +130,14 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny
-      - name: Install Slint dependencies
+      - name: Install GUI dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libfontconfig1-dev \
             libxcb-shape0-dev \
             libxcb-xfixes0-dev \
+            libwayland-dev \
             libxkbcommon-dev \
             libxcb1-dev \
             libxcb-render0-dev \
@@ -167,13 +170,14 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-hack,cargo-udeps
-      - name: Install Slint dependencies
+      - name: Install GUI dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libfontconfig1-dev \
             libxcb-shape0-dev \
             libxcb-xfixes0-dev \
+            libwayland-dev \
             libxkbcommon-dev \
             libxcb1-dev \
             libxcb-render0-dev \

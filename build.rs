@@ -4,5 +4,4 @@ fn main() {
         res.set_icon("assets/icon.ico");
         res.compile().unwrap();
     }
-    slint_build::compile("ui/app-window.slint").expect("Slint build failed");
 }

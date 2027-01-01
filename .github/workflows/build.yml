@@ -77,6 +77,22 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          path: gui
+
+      - name: Checkout core dependency
+        uses: actions/checkout@v6
+        with:
+          repository: fast-down/core
+          ref: main
+          path: core
+
+      - name: Checkout cpui dependency
+        uses: actions/checkout@v6
+        with:
+          repository: DEEIX-AI/cpui
+          ref: 596e6337e59a7ea6415586b788eb15c9e8e5bb05
+          path: cpui
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -121,6 +137,7 @@ jobs:
         run: |
           npm install -g node-gyp
           npm install -g create-dmg
+        working-directory: gui
 
       - name: Install cargo-bundle
         if: contains(matrix.build, 'macos')
@@ -129,6 +146,7 @@ jobs:
           tool: cargo-bundle
 
       - name: Build binary
+        working-directory: gui
         shell: bash
         run: |
           if [ "${{ matrix.use-cross }}" == "true" ]; then
@@ -141,6 +159,7 @@ jobs:
 
       - name: Bundle
         if: contains(matrix.build, 'macos')
+        working-directory: gui
         shell: bash
         run: |
           cargo bundle --release --target ${{ matrix.target }}
@@ -154,9 +173,10 @@ jobs:
           RUST_BACKTRACE: 1
 
       - name: Prepare release file
+        working-directory: gui
         shell: bash
         run: |
-          mkdir -p ./artifacts/
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/"
 
           OUTPUT="fast-down"
           if [[ "${{ matrix.build }}" == windows-* ]]; then
@@ -166,8 +186,8 @@ jobs:
             OUTPUT="bundle/osx/${OUTPUT}.dmg"
           fi
 
-          cp "target/${{ matrix.target }}/release/${OUTPUT}" "./artifacts/${{ matrix.archive-name }}"
-          echo "ASSET_PATH=./artifacts/${{ matrix.archive-name }}" >> $GITHUB_ENV
+          cp "target/${{ matrix.target }}/release/${OUTPUT}" "$GITHUB_WORKSPACE/artifacts/${{ matrix.archive-name }}"
+          echo "ASSET_PATH=artifacts/${{ matrix.archive-name }}" >> $GITHUB_ENV
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7

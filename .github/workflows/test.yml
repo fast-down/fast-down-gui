@@ -15,16 +15,41 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          path: gui
+      - uses: actions/checkout@v6
+        with:
+          repository: fast-down/core
+          ref: main
+          path: core
+      - uses: actions/checkout@v6
+        with:
+          repository: DEEIX-AI/cpui
+          ref: 596e6337e59a7ea6415586b788eb15c9e8e5bb05
+          path: cpui
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
       - run: cargo fmt --all -- --check
+        working-directory: gui
 
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          path: gui
+      - uses: actions/checkout@v6
+        with:
+          repository: fast-down/core
+          ref: main
+          path: core
+      - uses: actions/checkout@v6
+        with:
+          repository: DEEIX-AI/cpui
+          ref: 596e6337e59a7ea6415586b788eb15c9e8e5bb05
+          path: cpui
       - uses: dtolnay/rust-toolchain@nightly
         with:
           components: clippy
@@ -63,6 +88,7 @@ jobs:
         env:
           RUSTFLAGS: "-D warnings"
         run: cargo hack clippy --feature-powerset
+        working-directory: gui
 
   test:
     name: Test (${{ matrix.os }} - ${{ matrix.channel }})
@@ -74,6 +100,18 @@ jobs:
         channel: [stable, beta, nightly]
     steps:
       - uses: actions/checkout@v6
+        with:
+          path: gui
+      - uses: actions/checkout@v6
+        with:
+          repository: fast-down/core
+          ref: main
+          path: core
+      - uses: actions/checkout@v6
+        with:
+          repository: DEEIX-AI/cpui
+          ref: 596e6337e59a7ea6415586b788eb15c9e8e5bb05
+          path: cpui
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ matrix.channel }}
@@ -111,12 +149,25 @@ jobs:
             libayatana-appindicator3-dev
       - name: Run Tests
         run: cargo hack test --feature-powerset --depth 1 --verbose
+        working-directory: gui
 
   deny:
     name: Cargo Deny
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          path: gui
+      - uses: actions/checkout@v6
+        with:
+          repository: fast-down/core
+          ref: main
+          path: core
+      - uses: actions/checkout@v6
+        with:
+          repository: DEEIX-AI/cpui
+          ref: 596e6337e59a7ea6415586b788eb15c9e8e5bb05
+          path: cpui
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with:
@@ -151,12 +202,25 @@ jobs:
             libayatana-appindicator3-dev
       - name: Run Deny
         run: cargo deny --all-features check
+        working-directory: gui
 
   udeps:
     name: Unused Deps
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          path: gui
+      - uses: actions/checkout@v6
+        with:
+          repository: fast-down/core
+          ref: main
+          path: core
+      - uses: actions/checkout@v6
+        with:
+          repository: DEEIX-AI/cpui
+          ref: 596e6337e59a7ea6415586b788eb15c9e8e5bb05
+          path: cpui
       - uses: dtolnay/rust-toolchain@nightly
       - uses: swatinem/rust-cache@v2
         with:
@@ -191,3 +255,4 @@ jobs:
             libayatana-appindicator3-dev
       - name: Run Udeps
         run: cargo hack udeps --feature-powerset
+        working-directory: gui

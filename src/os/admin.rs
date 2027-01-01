@@ -1,3 +1,4 @@
+#[cfg(target_os = "windows")]
 use color_eyre::eyre::bail;
 
 /// 检查当前是否以管理员权限运行

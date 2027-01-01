@@ -10,7 +10,33 @@ ignore = [
   "RUSTSEC-2024-0415",
   "RUSTSEC-2024-0420",
   "RUSTSEC-2024-0419",
-  "RUSTSEC-2024-0370"
+  "RUSTSEC-2024-0370",  # zvariant: merged into zbus 6 (cpui pinned to zbus 5)
+  # Transitive advisories with no compatible upgrade path while cpui stays at
+  # 596e6337 and fast-down-api stays at 0.2.0.  Revisit on upstream updates.
+  "RUSTSEC-2026-0105",  # core2 (yanked/unmaintained), via bitstream-io -> ravif -> image
+  "RUSTSEC-2026-0194",  # quick-xml quadratic attribute check, via zbus_xml / wayland-scanner
+  "RUSTSEC-2026-0195",  # quick-xml NsReader unbounded allocation, via zbus_xml / wayland-scanner
+  "RUSTSEC-2026-0285",  # rustls TLS 1.3 handshake, via reqwest
+  "RUSTSEC-2026-0346",  # rustls session Debug secret leak, via reqwest
+  "RUSTSEC-2026-0348",  # rustls certificate decompression DoS, via reqwest
+  "RUSTSEC-2026-0349",  # rustls ServerHello downgrade, via reqwest
+  "RUSTSEC-2026-0382",  # rustls-webpki certificate verification, via reqwest
+  "RUSTSEC-2026-0383",  # webpki-root-certs emSign intermediates, via reqwest
+  "RUSTSEC-2026-0386",  # tokio unsafe I/O, via reqwest / cpui
+  "RUSTSEC-2026-0592",  # url nested blob: origin stack overflow, via reqwest
+  "RUSTSEC-2026-0594",  # cookie private nonce reuse on fork, via reqwest
+  "RUSTSEC-2026-0649",  # serde_json RawValue validation skip
+  "RUSTSEC-2026-0650",  # serde_json stack overflow on untrusted input
+  "RUSTSEC-2026-0659",  # serde_json bool map key non-UTF-8 error
+  "RUSTSEC-2026-0752",  # zbus D-Bus service deadlock, via cpui accesskit_unix
+  # Unmaintained advisories with no safe upgrade (fixed only by major upstream migrations):
+  "RUSTSEC-2026-0192",  # ttf-parser, via ab_glyph -> sctk-adwaita -> cpui
+  "RUSTSEC-2026-0371",  # zbus_names, merged into zbus 6 (cpui pinned to zbus 5)
+  "RUSTSEC-2026-0370",  # zvariant (duplicate of 2024-0370), merged into zbus 6
+  "RUSTSEC-2026-0372",  # zvariant_derive, merged into zbus 6 (cpui pinned to zbus 5)
+  "RUSTSEC-2026-0441",  # pin-utils, via hyper / nix
+  "RUSTSEC-2026-0542",  # humantime, wraps unmaintained chrono via fast-down-api
+  "RUSTSEC-2026-0543",  # chrono, via fast-down-api (suggested replacement: jiff)
 ]
 
 [licenses]
@@ -33,10 +59,12 @@ allow = [
 confidence-threshold = 1.0
 
 [bans]
+# cpui is checked out as a sibling directory, so cargo-deny sees its version
+# requirement as a wildcard path dependency.
+wildcards = "allow"
 # We don't maintain a fixed Cargo.lock so enforcing
 # `multiple-versions = "deny"` is impractical.
 multiple-versions = "allow"
-wildcards = "deny"
 
 [sources]
 unknown-registry = "deny"

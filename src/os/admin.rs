@@ -81,7 +81,9 @@ pub fn restart_as_admin() -> color_eyre::Result<()> {
 /// 以管理员身份重启当前程序（非 Windows 平台暂不支持）
 #[cfg(not(target_os = "windows"))]
 pub fn restart_as_admin() -> color_eyre::Result<()> {
-    bail!("Running as admin is not supported on this platform")
+    Err(color_eyre::eyre::eyre!(
+        "Running as admin is not supported on this platform"
+    ))
 }
 
 /// 尝试以管理员身份重启（如果需要）

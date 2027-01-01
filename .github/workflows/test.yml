@@ -16,12 +16,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          path: gui
+          path: fast-down-org/gui
       - uses: actions/checkout@v6
         with:
           repository: fast-down/core
           ref: main
-          path: core
+          path: fast-down-org/core
       - uses: actions/checkout@v6
         with:
           repository: DEEIX-AI/cpui
@@ -31,7 +31,7 @@ jobs:
         with:
           components: rustfmt
       - run: cargo fmt --all -- --check
-        working-directory: gui
+        working-directory: fast-down-org/gui
 
   clippy:
     name: Clippy
@@ -39,12 +39,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          path: gui
+          path: fast-down-org/gui
       - uses: actions/checkout@v6
         with:
           repository: fast-down/core
           ref: main
-          path: core
+          path: fast-down-org/core
       - uses: actions/checkout@v6
         with:
           repository: DEEIX-AI/cpui
@@ -55,6 +55,7 @@ jobs:
           components: clippy
       - uses: swatinem/rust-cache@v2
         with:
+          workspaces: fast-down-org/gui
           shared-key: "ubuntu-nightly"
           add-job-id-key: "false"
           cache-on-failure: "true"
@@ -88,7 +89,7 @@ jobs:
         env:
           RUSTFLAGS: "-D warnings"
         run: cargo hack clippy --feature-powerset
-        working-directory: gui
+        working-directory: fast-down-org/gui
 
   test:
     name: Test (${{ matrix.os }} - ${{ matrix.channel }})
@@ -101,12 +102,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          path: gui
+          path: fast-down-org/gui
       - uses: actions/checkout@v6
         with:
           repository: fast-down/core
           ref: main
-          path: core
+          path: fast-down-org/core
       - uses: actions/checkout@v6
         with:
           repository: DEEIX-AI/cpui
@@ -117,6 +118,7 @@ jobs:
           toolchain: ${{ matrix.channel }}
       - uses: swatinem/rust-cache@v2
         with:
+          workspaces: fast-down-org/gui
           shared-key: "${{ matrix.os }}-${{ matrix.channel }}"
           add-job-id-key: "false"
           cache-on-failure: "true"
@@ -149,7 +151,7 @@ jobs:
             libayatana-appindicator3-dev
       - name: Run Tests
         run: cargo hack test --feature-powerset --depth 1 --verbose
-        working-directory: gui
+        working-directory: fast-down-org/gui
 
   deny:
     name: Cargo Deny
@@ -157,12 +159,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          path: gui
+          path: fast-down-org/gui
       - uses: actions/checkout@v6
         with:
           repository: fast-down/core
           ref: main
-          path: core
+          path: fast-down-org/core
       - uses: actions/checkout@v6
         with:
           repository: DEEIX-AI/cpui
@@ -171,6 +173,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with:
+          workspaces: fast-down-org/gui
           shared-key: "ubuntu-stable"
           add-job-id-key: "false"
           cache-on-failure: "true"
@@ -202,7 +205,7 @@ jobs:
             libayatana-appindicator3-dev
       - name: Run Deny
         run: cargo deny --all-features check
-        working-directory: gui
+        working-directory: fast-down-org/gui
 
   udeps:
     name: Unused Deps
@@ -210,12 +213,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          path: gui
+          path: fast-down-org/gui
       - uses: actions/checkout@v6
         with:
           repository: fast-down/core
           ref: main
-          path: core
+          path: fast-down-org/core
       - uses: actions/checkout@v6
         with:
           repository: DEEIX-AI/cpui
@@ -224,6 +227,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@nightly
       - uses: swatinem/rust-cache@v2
         with:
+          workspaces: fast-down-org/gui
           shared-key: "ubuntu-nightly"
           add-job-id-key: "false"
           cache-on-failure: "true"
@@ -255,4 +259,4 @@ jobs:
             libayatana-appindicator3-dev
       - name: Run Udeps
         run: cargo hack udeps --feature-powerset
-        working-directory: gui
+        working-directory: fast-down-org/gui

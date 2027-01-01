@@ -78,14 +78,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          path: gui
+          path: fast-down-org/gui
 
       - name: Checkout core dependency
         uses: actions/checkout@v6
         with:
           repository: fast-down/core
           ref: main
-          path: core
+          path: fast-down-org/core
 
       - name: Checkout cpui dependency
         uses: actions/checkout@v6
@@ -102,6 +102,7 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
+          workspaces: fast-down-org/gui
           shared-key: "${{ matrix.build }}"
           add-job-id-key: "false"
           cache-on-failure: "true"
@@ -137,7 +138,7 @@ jobs:
         run: |
           npm install -g node-gyp
           npm install -g create-dmg
-        working-directory: gui
+        working-directory: fast-down-org/gui
 
       - name: Install cargo-bundle
         if: contains(matrix.build, 'macos')
@@ -146,7 +147,7 @@ jobs:
           tool: cargo-bundle
 
       - name: Build binary
-        working-directory: gui
+        working-directory: fast-down-org/gui
         shell: bash
         run: |
           if [ "${{ matrix.use-cross }}" == "true" ]; then
@@ -159,7 +160,7 @@ jobs:
 
       - name: Bundle
         if: contains(matrix.build, 'macos')
-        working-directory: gui
+        working-directory: fast-down-org/gui
         shell: bash
         run: |
           cargo bundle --release --target ${{ matrix.target }}
@@ -173,7 +174,7 @@ jobs:
           RUST_BACKTRACE: 1
 
       - name: Prepare release file
-        working-directory: gui
+        working-directory: fast-down-org/gui
         shell: bash
         run: |
           mkdir -p "$GITHUB_WORKSPACE/artifacts/"

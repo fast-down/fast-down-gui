@@ -1337,7 +1337,6 @@ dependencies = [
  "soft-canonicalize",
  "thiserror 2.0.18",
  "tokio",
- "tokio-util",
  "toml 1.1.4+spec-1.1.0",
  "url",
  "urlencoding",
@@ -1387,7 +1386,6 @@ dependencies = [
  "memmap2",
  "parking_lot",
  "tokio",
- "tokio-util",
 ]
 
 [[package]]

@@ -105,12 +105,21 @@ pub struct Database {
     /// 清单是否有未落盘的改动。
     manifest_dirty: Arc<AtomicBool>,
     handle: Arc<JoinHandle<()>>,
+    /// 设置文件落盘路径（默认 [`SETTINGS_PATH`]，测试可注入隔离路径）。
+    settings_path: PathBuf,
+    /// 清单文件落盘路径（默认 [`TASKS_PATH`]，测试可注入隔离路径）。
+    tasks_path: PathBuf,
 }
 
 impl Database {
     pub async fn new() -> Self {
-        let settings: Settings = read_toml_default(&SETTINGS_PATH);
-        let manifest: Manifest = read_toml_default(&TASKS_PATH);
+        Self::new_at(SETTINGS_PATH.clone(), TASKS_PATH.clone()).await
+    }
+
+    /// 用指定的设置/清单路径构造（生产用默认路径；测试用隔离的临时路径）。
+    pub async fn new_at(settings_path: PathBuf, tasks_path: PathBuf) -> Self {
+        let settings: Settings = read_toml_default(&settings_path);
+        let manifest: Manifest = read_toml_default(&tasks_path);
         let inner = Arc::new(DatabaseInner {
             download_config: Mutex::new(settings.download_config),
             general_config: Mutex::new(settings.general_config),
@@ -122,6 +131,8 @@ impl Database {
             let inner = inner.clone();
             let settings_dirty = settings_dirty.clone();
             let manifest_dirty = manifest_dirty.clone();
+            let settings_path = settings_path.clone();
+            let tasks_path = tasks_path.clone();
             async move {
                 info!("后台保存线程启动");
                 loop {
@@ -132,13 +143,15 @@ impl Database {
                         continue;
                     }
                     let inner = inner.clone();
+                    let settings_path = settings_path.clone();
+                    let tasks_path = tasks_path.clone();
                     let res = tokio::task::spawn_blocking(move || {
                         if flush_settings {
-                            write_toml_atomic(&SETTINGS_PATH, &snapshot_settings(&inner))?;
+                            write_toml_atomic(&settings_path, &snapshot_settings(&inner))?;
                         }
                         if flush_manifest {
                             let manifest = inner.manifest.lock().clone();
-                            write_toml_atomic(&TASKS_PATH, &manifest)?;
+                            write_toml_atomic(&tasks_path, &manifest)?;
                         }
                         Ok::<(), color_eyre::Report>(())
                     })
@@ -172,6 +185,8 @@ impl Database {
             settings_dirty,
             manifest_dirty,
             handle: handle.into(),
+            settings_path,
+            tasks_path,
         }
     }
 
@@ -312,14 +327,14 @@ impl Database {
     /// 立刻把设置与清单刷入磁盘（退出前调用）。
     pub fn flush_force_sync(&self) -> Result<()> {
         if self.settings_dirty.swap(false, Ordering::Relaxed)
-            && let Err(e) = write_toml_atomic(&SETTINGS_PATH, &snapshot_settings(&self.inner))
+            && let Err(e) = write_toml_atomic(&self.settings_path, &snapshot_settings(&self.inner))
         {
             self.settings_dirty.store(true, Ordering::Relaxed);
             return Err(e);
         }
         if self.manifest_dirty.swap(false, Ordering::Relaxed) {
             let manifest = self.inner.manifest.lock().clone();
-            if let Err(e) = write_toml_atomic(&TASKS_PATH, &manifest) {
+            if let Err(e) = write_toml_atomic(&self.tasks_path, &manifest) {
                 self.manifest_dirty.store(true, Ordering::Relaxed);
                 return Err(e);
             }

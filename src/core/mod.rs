@@ -19,7 +19,7 @@ use fast_down_api::{
 };
 use parking_lot::Mutex;
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     ops::Range,
     path::{Path, PathBuf},
     sync::{
@@ -28,8 +28,12 @@ use std::{
     },
     time::Duration,
 };
-use tracing::info;
+use tokio::sync::oneshot;
+use tracing::{info, warn};
 use url::Url;
+
+/// 等待一次运行进入终态的兜底超时：超时后仍继续收尾，但记录告警。
+const RUN_END_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// 一个任务的运行时视图。
 #[derive(Clone, Default)]
@@ -123,6 +127,7 @@ pub fn apply_event(app: &App, tasks: &mut BTreeMap<u64, LiveTask>, event: QueueE
         QueueEvent::Cancelled(id) => {
             // 等待中的任务被静默取消，从未启动，也没有触碰磁盘。
             app.finish_active(id);
+            app.signal_run_end(id);
             if let Some(task) = tasks.get_mut(&id) {
                 task.status = TaskStatus::Paused;
                 task.error.clear();
@@ -138,6 +143,13 @@ pub fn apply_event(app: &App, tasks: &mut BTreeMap<u64, LiveTask>, event: QueueE
 
 fn apply_task_event(app: &App, tasks: &mut BTreeMap<u64, LiveTask>, id: u64, event: Event) {
     let terminated = matches!(&event, Event::Terminated(_));
+    // 收尾删除期间任务已从视图移除，下面的任务表分支天然 no-op；但仍要抓住
+    // `Start` 里的 `.fd` 路径——清单可能还没来得及回填，磁盘清理以它为准。
+    if app.is_removing(id)
+        && let Event::Start { fd_path, .. } = &event
+    {
+        app.note_removing_fd(id, fd_path.clone());
+    }
     if let Some(task) = tasks.get_mut(&id) {
         match event {
             Event::Prefetch(info) => {
@@ -235,6 +247,7 @@ fn apply_task_event(app: &App, tasks: &mut BTreeMap<u64, LiveTask>, id: u64, eve
     }
     if terminated {
         app.finish_active(id);
+        app.signal_run_end(id);
     }
 }
 
@@ -250,6 +263,10 @@ pub struct App {
     current_concurrency: Arc<AtomicUsize>,
     /// 仍被队列持有（等待或运行中）的任务 id。
     active: Arc<Mutex<HashSet<u64>>>,
+    /// 正在后台收尾删除的任务 id → 本次运行的 `.fd` 路径（运行事件回填）。
+    removing: Arc<Mutex<HashMap<u64, Option<PathBuf>>>>,
+    /// 按 id 注册的一次性终态通知：事件泵在 Cancelled/Terminated 时触发。
+    run_end_waiters: Arc<Mutex<HashMap<u64, Vec<oneshot::Sender<()>>>>>,
     /// 防止托盘、窗口和“完成后退出”同时触发多套关闭流程。
     pub is_exiting: Arc<AtomicBool>,
     handle: tokio::runtime::Handle,
@@ -284,6 +301,8 @@ impl App {
             concurrency: Arc::new(AtomicUsize::new(concurrency)),
             current_concurrency: Arc::new(AtomicUsize::new(concurrency)),
             active: Arc::new(Mutex::new(HashSet::new())),
+            removing: Arc::new(Mutex::new(HashMap::new())),
+            run_end_waiters: Arc::new(Mutex::new(HashMap::new())),
             is_exiting: Arc::new(AtomicBool::new(false)),
             handle,
         }
@@ -315,13 +334,21 @@ impl App {
     ///
     /// `fast-down-api` 的 [`Queue`] 在构造时固定并发上限，也没有提供在线调整接口；
     /// 因此只在没有等待/运行任务时重建队列。有任务时延迟到最后一个活动任务结束。
+    ///
+    /// 「是否空闲」的判定与队列替换收进同一把锁的临界区：先取 `queue` 锁再查
+    /// `active`，与 [`Self::push_run`]（同样先 `queue` 后 `active`）的加锁顺序一致，
+    /// 杜绝「判定空闲 → 新任务入队 → 替换队列丢掉该任务」的 TOCTOU。
     fn maybe_reconfigure_concurrency(&self) {
         let desired = self.concurrency.load(Ordering::Relaxed).max(1);
-        if self.current_concurrency.load(Ordering::Relaxed) == desired || !self.is_idle() {
+        if self.current_concurrency.load(Ordering::Relaxed) == desired {
             return;
         }
         let mut queue = self.queue.lock();
         if self.current_concurrency.load(Ordering::Relaxed) == desired {
+            return;
+        }
+        // 临界区内重检：仍有活动任务就放弃本次替换，等最后一个任务结束再触发。
+        if !self.active.lock().is_empty() {
             return;
         }
         *queue = Queue::new(desired, self.queue_tx.clone());
@@ -334,8 +361,32 @@ impl App {
     }
 
     fn finish_active(&self, id: u64) {
-        self.active.lock().remove(&id);
+        {
+            // 与 `push_run` / `maybe_reconfigure_concurrency` 保持同一加锁顺序
+            // （`queue` → `active`），确保活动集合与队列状态在同一临界区内一致。
+            let _queue = self.queue.lock();
+            self.active.lock().remove(&id);
+        }
         self.maybe_reconfigure_concurrency();
+    }
+
+    fn is_removing(&self, id: u64) -> bool {
+        self.removing.lock().contains_key(&id)
+    }
+
+    fn note_removing_fd(&self, id: u64, fd_path: PathBuf) {
+        if let Some(slot) = self.removing.lock().get_mut(&id) {
+            *slot = Some(fd_path);
+        }
+    }
+
+    fn signal_run_end(&self, id: u64) {
+        let waiters = self.run_end_waiters.lock().remove(&id);
+        if let Some(waiters) = waiters {
+            for waiter in waiters {
+                let _ = waiter.send(());
+            }
+        }
     }
 
     /// 优雅退出：先落盘清单（确保运行中任务的 `fd_path` 已记录），再取消全部
@@ -398,8 +449,10 @@ impl App {
 
     /// 取消所有等待中/运行中的任务。
     pub fn cancel_all(&self) {
-        let ids: Vec<u64> = self.active.lock().iter().copied().collect();
+        // 同一临界区内读取活动集并取消：`push_run` 在队列锁内登记活动 id，
+        // 因此不会漏掉恰好在判定后入队的任务。
         let queue = self.queue.lock();
+        let ids: Vec<u64> = self.active.lock().iter().copied().collect();
         for id in ids {
             queue.cancel(&id);
         }
@@ -463,19 +516,21 @@ impl App {
         }
     }
 
-    /// 重新下载一个已完成/失败的任务：清掉旧进度，从零开始。
+    /// 重新下载一个已完成/失败的任务：先等旧运行真正结束，再清理旧产物并重建。
     pub fn redownload(&self, id: u64, tasks: &mut BTreeMap<u64, LiveTask>) {
-        let Some(record) = self.db.task_record(id) else {
+        if self.db.task_record(id).is_none() {
             return;
-        };
-        if let Some(fd) = record.fd_path.clone() {
-            let _ = std::fs::remove_file(fd);
         }
-        self.db.reset_task(id);
+        // 立即重置视图中的进度数据；新运行入队后的 `Queued`/`Start` 事件会把
+        // 状态与路径补齐，旧运行若仍发出终态事件也会被随后的事件覆盖。
         if let Some(task) = tasks.get_mut(&id) {
             task.status = TaskStatus::Pending;
             task.downloaded = 0;
             task.total = 0;
+            task.bps = 0;
+            task.avg_bps = 0;
+            task.elapsed = Duration::ZERO;
+            task.eta = None;
             task.progress.clear();
             task.workers.clear();
             task.error.clear();
@@ -483,14 +538,27 @@ impl App {
             task.path.clear();
             task.fd_path = None;
         }
-        if let Err(e) = self.push_run(id, build_state(record.url, &record.config, None)) {
-            tracing::warn!(err = ?e, "重新下载任务失败");
-            if let Some(task) = tasks.get_mut(&id) {
-                task.status = TaskStatus::Failed;
-                task.error = e.to_string();
+        let app = self.clone();
+        self.handle.spawn(async move {
+            // 必须先取消并等待旧运行落盘/退出，否则旧任务与新任务会并发写同一
+            // 目标文件，且旧事件的 `Start`/`Renamed` 可能把旧路径写回清单。
+            if !app.wait_run_end(id).await {
+                warn!(id, "等待旧任务收尾超时，放弃重新下载");
+                app.db.set_status(id, TaskStatus::Failed);
+                return;
             }
-            self.db.set_status(id, TaskStatus::Failed);
-        }
+            let Some(record) = app.db.task_record(id) else {
+                return;
+            };
+            if let Some(fd) = record.fd_path.as_deref() {
+                remove_partial_artifacts(fd).await;
+            }
+            app.db.reset_task(id);
+            if let Err(e) = app.push_run(id, build_state(record.url, &record.config, None)) {
+                warn!(err = ?e, id, "重新下载任务失败");
+                app.db.set_status(id, TaskStatus::Failed);
+            }
+        });
     }
 
     /// 暂停（取消）一个任务：运行中会被取消并保留 `.fd`；等待中则静默移出。
@@ -503,26 +571,93 @@ impl App {
     }
 
     /// 从清单与视图中彻底移除一个任务。
+    ///
+    /// 视图立即移除；清单删除与磁盘上的 `.fd`/`.part` 清理延后到旧运行真正
+    /// 结束之后，防止任务收尾事件把条目重新写回清单或重建被删的进度文件。
     pub fn remove_task(&self, id: u64, tasks: &mut BTreeMap<u64, LiveTask>) {
-        self.cancel_run(id);
-        self.db.remove_task(id);
+        let Some(record) = self.db.task_record(id) else {
+            tasks.remove(&id);
+            return;
+        };
         tasks.remove(&id);
+        {
+            let mut removing = self.removing.lock();
+            if removing.contains_key(&id) {
+                return;
+            }
+            removing.insert(id, record.fd_path.clone());
+        }
+        let app = self.clone();
+        self.handle.spawn(async move {
+            let ended = app.wait_run_end(id).await;
+            if !ended {
+                warn!(id, "等待任务收尾超时，继续移除");
+            }
+            // 取本次运行事件回填的最新 `.fd` 路径，其次退回清单里记录的值。
+            let fd_path = app.removing.lock().remove(&id).flatten().or(record.fd_path);
+            app.db.remove_task(id);
+            if let Some(fd) = fd_path {
+                remove_partial_artifacts(&fd).await;
+            }
+        });
     }
 
     /// 推入一次运行：key 就是稳定行 id。
     fn push_run(&self, id: u64, state: State) -> Result<(), QueueError> {
         // 每次运行时读一次默认启动模式，设置改动即时生效。
         let mode = start_mode_from(self.db.get_general_config().default_start_mode);
-        let result = self.queue.lock().push(id, state, mode);
+        // 入队与登记活动 id 在同一队列锁内完成，避免并发重建队列时判定空闲
+        // 后把刚入队任务所在队列丢掉（或取消全集漏掉该任务）。
+        let queue = self.queue.lock();
+        let result = queue.push(id, state, mode);
         if result.is_ok() {
-            self.mark_active(id);
+            self.active.lock().insert(id);
         }
         result
+    }
+
+    /// 取消一个任务当前的那次运行并等待其终态事件，返回是否在超时前结束。
+    async fn wait_run_end(&self, id: u64) -> bool {
+        let (tx, rx) = oneshot::channel();
+        let queued = {
+            let queue = self.queue.lock();
+            let mut waiters = self.run_end_waiters.lock();
+            waiters.entry(id).or_default().push(tx);
+            let cancelled = queue.cancel(&id);
+            if !cancelled && let Some(list) = waiters.get_mut(&id) {
+                list.pop();
+                if list.is_empty() {
+                    waiters.remove(&id);
+                }
+            }
+            cancelled
+        };
+        if !queued {
+            return true;
+        }
+        match tokio::time::timeout(RUN_END_TIMEOUT, rx).await {
+            Ok(_) => true,
+            Err(_) => {
+                warn!(id, "等待任务结束超时");
+                false
+            }
+        }
     }
 
     /// 取消一个任务当前的那次运行。
     fn cancel_run(&self, id: u64) -> bool {
         self.queue.lock().cancel(&id)
+    }
+}
+
+/// 删除与 `.fd` 配套的进度文件（`.fd` 与 `.part`），忽略不存在的文件。
+async fn remove_partial_artifacts(fd_path: &Path) {
+    for path in [fd_path.to_path_buf(), fd_path.with_extension("part")] {
+        if let Err(e) = tokio::fs::remove_file(&path).await
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            warn!(err = ?e, path = %path.display(), "清理进度文件失败");
+        }
     }
 }
 
@@ -584,4 +719,227 @@ pub async fn scan_fd_files(save_dir: &Path) -> Vec<(PathBuf, Url, u64, u64)> {
         ));
     }
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fast_down_api::fast_down::Proxy;
+    use std::{net::TcpListener, sync::atomic::AtomicBool, time::Instant};
+
+    struct Harness {
+        runtime: tokio::runtime::Runtime,
+        app: App,
+        rx: fast_down_api::QueueRx<u64>,
+        _dir: PathBuf,
+    }
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "fd_gui_core_{tag}_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A listener that accepts and holds connections open so the download stays in
+    /// the prefetch phase until cancelled.
+    fn stalled_server() -> (std::net::SocketAddr, Arc<AtomicBool>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = stop.clone();
+        std::thread::spawn(move || {
+            let mut held = Vec::new();
+            while !stop_thread.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((stream, _)) => held.push(stream),
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(_) => break,
+                }
+            }
+            drop(held);
+        });
+        (addr, stop)
+    }
+
+    fn harness(tag: &str) -> Harness {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        let dir = temp_dir(tag);
+        let (app, rx) = runtime.block_on(async {
+            let db = Database::new_at(dir.join("settings.toml"), dir.join("tasks.toml")).await;
+            let (queue, rx, tx) = make_queue(1);
+            let app = App::new(db, queue, tx, tokio::runtime::Handle::current(), 1);
+            (app, rx)
+        });
+        Harness {
+            runtime,
+            app,
+            rx,
+            _dir: dir,
+        }
+    }
+
+    fn download_config(save_dir: PathBuf) -> DownloadConfig {
+        DownloadConfig {
+            save_dir,
+            proxy: Proxy::No,
+            threads: 1,
+            ..DownloadConfig::default()
+        }
+    }
+
+    async fn drain_until_terminal(
+        app: &App,
+        tasks: &mut BTreeMap<u64, LiveTask>,
+        rx: &fast_down_api::QueueRx<u64>,
+    ) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            while let Ok(event) = rx.try_recv() {
+                let terminal = matches!(
+                    &event,
+                    QueueEvent::Cancelled(_) | QueueEvent::Task(_, Event::Terminated(_))
+                );
+                apply_event(app, tasks, event);
+                if terminal {
+                    return;
+                }
+            }
+            assert!(
+                Instant::now() < deadline,
+                "task did not report a terminal event in time"
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+
+    async fn wait_until(mut cond: impl FnMut() -> bool, what: &str) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !cond() {
+            assert!(Instant::now() < deadline, "timed out waiting for {what}");
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+
+    #[test]
+    fn remove_task_waits_for_run_end_before_removing_manifest_and_fd() {
+        let Harness {
+            runtime,
+            app,
+            rx,
+            _dir,
+        } = harness("remove");
+        let (addr, stop) = stalled_server();
+        let url = Url::parse(&format!("http://{addr}/slow.bin")).unwrap();
+        let config = download_config(_dir.join("downloads"));
+        std::fs::create_dir_all(&config.save_dir).unwrap();
+
+        runtime.block_on(async {
+            let mut tasks = BTreeMap::new();
+            let id = app.add_task(url, &config, &mut tasks);
+
+            // Simulate a run that has already announced its `.fd` path.
+            let fd = config.save_dir.join("slow.fd");
+            let part = fd.with_extension("part");
+            std::fs::write(&fd, b"state").unwrap();
+            std::fs::write(&part, b"data").unwrap();
+            app.db
+                .set_running(id, fd.clone(), config.save_dir.join("slow.bin"));
+
+            app.remove_task(id, &mut tasks);
+            assert!(
+                !tasks.contains_key(&id),
+                "view entry is removed immediately"
+            );
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert!(
+                app.db.task_record(id).is_some(),
+                "manifest entry must stay until the old run has ended"
+            );
+            assert!(
+                fd.exists() && part.exists(),
+                "progress files still belong to the cancelling run"
+            );
+
+            drain_until_terminal(&app, &mut tasks, &rx).await;
+            wait_until(
+                || app.db.task_record(id).is_none() && !fd.exists() && !part.exists(),
+                "manifest removal and progress cleanup",
+            )
+            .await;
+            assert!(!app.is_removing(id), "removal bookkeeping is cleared");
+            assert!(!app.active.lock().contains(&id), "no active ghost remains");
+        });
+        stop.store(true, Ordering::Relaxed);
+    }
+
+    #[test]
+    fn redownload_stops_the_old_run_before_resetting_and_cleaning() {
+        let Harness {
+            runtime,
+            app,
+            rx,
+            _dir,
+        } = harness("redownload");
+        let (addr, stop) = stalled_server();
+        let url = Url::parse(&format!("http://{addr}/slow.bin")).unwrap();
+        let config = download_config(_dir.join("downloads"));
+        std::fs::create_dir_all(&config.save_dir).unwrap();
+
+        runtime.block_on(async {
+            let mut tasks = BTreeMap::new();
+            let id = app.add_task(url, &config, &mut tasks);
+            let fd = config.save_dir.join("slow.fd");
+            let part = fd.with_extension("part");
+            std::fs::write(&fd, b"state").unwrap();
+            std::fs::write(&part, b"data").unwrap();
+            app.db
+                .set_running(id, fd.clone(), config.save_dir.join("slow.bin"));
+
+            app.redownload(id, &mut tasks);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let record = app
+                .db
+                .task_record(id)
+                .expect("manifest entry stays while old run ends");
+            assert_eq!(record.fd_path.as_deref(), Some(fd.as_path()));
+            assert!(
+                fd.exists() && part.exists(),
+                "old progress files must not be deleted before the old run ends"
+            );
+            assert!(
+                !app.queue.lock().cancel(&u64::MAX),
+                "sanity: queue is still usable"
+            );
+
+            drain_until_terminal(&app, &mut tasks, &rx).await;
+            wait_until(
+                || {
+                    let record = app.db.task_record(id);
+                    !fd.exists()
+                        && !part.exists()
+                        && record
+                            .as_ref()
+                            .is_some_and(|r| r.fd_path.is_none() && r.status == TaskStatus::Pending)
+                        && app.active.lock().contains(&id)
+                },
+                "old artifact cleanup and requeued run",
+            )
+            .await;
+        });
+        stop.store(true, Ordering::Relaxed);
+    }
 }
